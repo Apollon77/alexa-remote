@@ -1735,11 +1735,11 @@ class AlexaRemote extends EventEmitter {
                     itemAttributesToUpdate.push({ type: 'itemStatus', value: options.itemStatus });
                     break;
                 case 'quantity':
-                    if (options.quantity === null || options.quantity === undefined) {
-                        //itemAttributesToRemove.push({ type: 'quantity' });
-                        break;
+                    if (options.quantity === null) {
+                        itemAttributesToRemove.push({ type: 'quantity' });
+                    } else if (options.quantity !== undefined) {
+                        itemAttributesToUpdate.push({ type: 'quantity', value: options.quantity });
                     }
-                    itemAttributesToUpdate.push({ type: 'quantity', value: options.quantity });
                     break;
             }
         }

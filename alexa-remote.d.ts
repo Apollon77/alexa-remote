@@ -388,7 +388,7 @@ declare module "alexa-remote2" {
         updateListItem(
             listId: string,
             listItemId: string,
-            options: ListItemOptions,
+            options: ListItemOptions & { quantity?: number | string | null | undefined },
             callback: CallbackWithErrorAndBody
         ): void;
 
