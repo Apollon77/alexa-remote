@@ -80,6 +80,12 @@ declare module "alexa-remote2" {
 
     export type CallbackWithErrorAndBody = <T>(err?: Error, body?: T) => void;
 
+    /** HTTP failures from shopping list mutations include the response status and optional Retry-After header. */
+    export type ListMutationCallback = <T>(
+        err?: Error & { statusCode?: number; retryAfter?: string },
+        body?: T
+    ) => void;
+
     export type SerialOrName = Serial | string;
 
     export type SerialOrNameOrArray = SerialOrName | SerialOrName[]
@@ -382,21 +388,21 @@ declare module "alexa-remote2" {
         addListItem(
             listId: string,
             options: ListItemOptions,
-            callback: CallbackWithErrorAndBody
+            callback: ListMutationCallback
         ): void;
 
         updateListItem(
             listId: string,
             listItemId: string,
             options: ListItemOptions,
-            callback: CallbackWithErrorAndBody
+            callback: ListMutationCallback
         ): void;
 
         deleteListItem(
             listId: string,
             listItemId: string,
             options: ListItemOptions,
-            callback: CallbackWithErrorAndBody
+            callback: ListMutationCallback
         ): void;
 
         getWakeWords(callback: CallbackWithErrorAndBody): void;
