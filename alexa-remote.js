@@ -2281,13 +2281,11 @@ class AlexaRemote extends EventEmitter {
     }
 
     _getCustomerHistoryRecords(options, callback) {
-        let url = `https://www.${this._options.amazonPage}/alexa-privacy/apd/rvh/customer-history-records-v2` +
+        const url = `https://www.${this._options.amazonPage}/alexa-privacy/apd/rvh/customer-history-records` +
             `?startTime=${options.startTime || (Date.now() - 24 * 60 * 60 * 1000)}` +
-            `&endTime=${options.endTime || Date.now() + 24 * 60 * 60 * 1000}`;
-        if (options.recordType && options.recordType !== 'VOICE_HISTORY') {
-            url += `&pageType=${options.recordType}`;
-        }
-        //ignoring maxSize for now and just take the 10 that are returned. `&maxRecordSize=${options.maxRecordSize || 1}`,
+            `&endTime=${options.endTime || Date.now() + 24 * 60 * 60 * 1000}` +
+            `&recordType=${options.recordType || 'VOICE_HISTORY'}&maxRecordSize=50`;
+        // Keep a single page; maxRecordSize was also ignored by the v2 implementation.
         this.httpsGet(
             url,
             (err, result) => {
@@ -2389,8 +2387,7 @@ class AlexaRemote extends EventEmitter {
                     'anti-csrftoken-a2z': this.activityCsrfToken,
                     'referer': this.activityCsrfTokenReferer
                 },
-                method: 'POST',
-                data: '{"previousRequestToken": null}'
+                method: 'GET'
             }
         );
     }
