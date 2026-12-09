@@ -126,6 +126,8 @@ class AlexaRemote extends EventEmitter {
         this.activityCsrfToken = null;
         this.activityCsrfTokenExpiry = null;
         this.activityCsrfTokenReferer = null;
+        this.historyEndpoint = 'GET';
+        this.historyRequestQueue = [];
 
         this.lastVolumes = {};
         this.lastEqualizer = {};
@@ -1227,6 +1229,28 @@ class AlexaRemote extends EventEmitter {
 
     httpsGetCall(path, callback, flags = {}) {
         const handleResponse = (err, res, body) => {
+            if (flags.historyRequest) {
+                // History owns its retry budget and needs HTTP status before JSON parsing.
+                const done = callback;
+                callback = null;
+                if (typeof done !== 'function') return;
+                if (err) return done(err, null);
+                if (!res || res.statusCode < 200 || res.statusCode >= 300) {
+                    const error = new Error(`History request failed (HTTP ${res && res.statusCode})`);
+                    error.code = 'HISTORY_HTTP_ERROR';
+                    error.statusCode = res && res.statusCode;
+                    return done(error, null);
+                }
+                let result;
+                try {
+                    result = JSON.parse(body);
+                } catch (e) {
+                    const error = new Error('History response is not JSON');
+                    error.code = 'HISTORY_INVALID_JSON';
+                    return done(error, body);
+                }
+                return done(null, result);
+            }
             if (!err && typeof res.statusCode === 'number' && res.statusCode === 401) {
                 this._options.logger && this._options.logger('Alexa-Remote: Response: 401 Unauthorized');
                 return callback(new Error('401 Unauthorized'), null);
@@ -2280,14 +2304,82 @@ class AlexaRemote extends EventEmitter {
          */
     }
 
+    _requestCustomerHistoryRecords(options, callback) {
+        this.historyRequestQueue.push({ options, callback });
+        if (this.historyRequestQueue.length > 1) return;
+        const run = () => {
+            const request = this.historyRequestQueue[0];
+            const startTime = request.options.startTime || Date.now() - 24 * 60 * 60 * 1000;
+            const endTime = request.options.endTime || Date.now() + 24 * 60 * 60 * 1000;
+            let finished = false;
+            const finish = (err, result) => {
+                if (finished) return;
+                finished = true;
+                try {
+                    request.callback(err, result);
+                } finally {
+                    this.historyRequestQueue.shift();
+                    if (this.historyRequestQueue.length) process.nextTick(run);
+                }
+            };
+            const attempt = (endpoint, canFallback) => {
+                let url = `https://www.${this._options.amazonPage}/alexa-privacy/apd/rvh/customer-history-records${endpoint === 'POST' ? '-v2' : ''}` +
+                    `?startTime=${startTime}&endTime=${endTime}`;
+                if (endpoint === 'GET') {
+                    url += `&recordType=${encodeURIComponent(request.options.recordType || 'VOICE_HISTORY')}&maxRecordSize=50`;
+                } else if (request.options.recordType && request.options.recordType !== 'VOICE_HISTORY') {
+                    url += `&pageType=${encodeURIComponent(request.options.recordType)}`;
+                }
+                const flags = {
+                    historyRequest: true,
+                    headers: {
+                        'authority': `www.${this._options.amazonPage}`,
+                        'anti-csrftoken-a2z': this.activityCsrfToken,
+                        'referer': this.activityCsrfTokenReferer
+                    },
+                    method: endpoint
+                };
+                // Keep one page per attempt. v2 continuation uses a POST body;
+                // never reuse a token across endpoints or attach a body to GET.
+                if (endpoint === 'POST') flags.data = '{"previousRequestToken": null}';
+                let answered = false;
+                this.httpsGet(url, (err, result) => {
+                    if (answered || finished) return;
+                    answered = true;
+                    const unavailable = err && (
+                        (err.code === 'HISTORY_HTTP_ERROR' && (err.statusCode === 404 || err.statusCode === 405)) ||
+                        (err.code === 'HISTORY_INVALID_JSON' && typeof result === 'string' &&
+                            /<!doctype\s+html|<html[\s>]/i.test(result) &&
+                            !/<(?:title|h1)\b[^>]*>[^<]*(?:sign.?in|log.?in|anmeld|captcha|rate.?limit|too many requests|access denied|unauthorized|forbidden)[^<]*<\//i.test(result) &&
+                            /<(?:title|h1)\b[^>]*>[^<]*(?:seite (?:wurde )?nicht gefunden|page (?:was )?not found|404(?:\s*[-:]?\s*not found)?|405(?:\s*[-:]?\s*method not allowed)?|method not allowed)[^<]*<\//i.test(result))
+                    );
+                    if (unavailable && canFallback) return attempt(endpoint === 'GET' ? 'POST' : 'GET', false);
+                    if (err) return finish(err, result);
+                    const valid = result && Array.isArray(result.customerHistoryRecords) &&
+                        result.customerHistoryRecords.every(record => record &&
+                            typeof record.recordKey === 'string' && record.recordKey.split('#').length >= 4 &&
+                            typeof record.timestamp === 'number' && Number.isFinite(record.timestamp) &&
+                            (record.voiceHistoryRecordItems == null ||
+                                (Array.isArray(record.voiceHistoryRecordItems) && record.voiceHistoryRecordItems.every(item =>
+                                    item && typeof item.recordItemType === 'string' &&
+                                    (!/^(CUSTOMER_TRANSCRIPT|ASR_REPLACEMENT_TEXT|ALEXA_RESPONSE|TTS_REPLACEMENT_TEXT)$/.test(item.recordItemType) || typeof item.transcriptText === 'string')))));
+                    if (!valid) return finish(new Error('Invalid history response structure'), null);
+                    if (this.historyEndpoint !== endpoint) {
+                        const previous = this.historyEndpoint;
+                        this.historyEndpoint = endpoint;
+                        this._options.logger && this._options.logger(`Alexa-Remote: History endpoint switched from ${previous} to ${endpoint}`);
+                    }
+                    finish(null, result);
+                }, flags);
+            };
+            attempt(this.historyEndpoint, true);
+        };
+        run();
+    }
+
     _getCustomerHistoryRecords(options, callback) {
-        const url = `https://www.${this._options.amazonPage}/alexa-privacy/apd/rvh/customer-history-records` +
-            `?startTime=${options.startTime || (Date.now() - 24 * 60 * 60 * 1000)}` +
-            `&endTime=${options.endTime || Date.now() + 24 * 60 * 60 * 1000}` +
-            `&recordType=${options.recordType || 'VOICE_HISTORY'}&maxRecordSize=50`;
-        // Keep a single page; maxRecordSize was also ignored by the v2 implementation.
-        this.httpsGet(
-            url,
+        this._requestCustomerHistoryRecords(
+            options,
             (err, result) => {
                 if (err || !result) return callback/*.length >= 2*/ && callback(err, result);
 
@@ -2380,14 +2472,6 @@ class AlexaRemote extends EventEmitter {
                     }
                 }
                 if (typeof callback === 'function') return callback (err, ret);
-            },
-            {
-                headers: {
-                    'authority': `www.${this._options.amazonPage}`,
-                    'anti-csrftoken-a2z': this.activityCsrfToken,
-                    'referer': this.activityCsrfTokenReferer
-                },
-                method: 'GET'
             }
         );
     }
