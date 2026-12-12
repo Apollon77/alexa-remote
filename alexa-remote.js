@@ -1651,7 +1651,7 @@ class AlexaRemote extends EventEmitter {
             })
         };
 
-        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${listId}/items/fetch?limit=${limit || 100}`, (err, res) => callback && callback(err, res && res.listInfo), request);
+        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${encodeURIComponent(listId)}/items/fetch?limit=${limit || 100}`, (err, res) => callback && callback(err, res && res.listInfo), request);
     }
 
     /**
@@ -1729,7 +1729,7 @@ class AlexaRemote extends EventEmitter {
         };
 
         // send request
-        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${listId}/items/fetch?limit=${limit}`, (err, res) => callback && callback(err, res && res.itemInfoList), request);
+        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${encodeURIComponent(listId)}/items/fetch?limit=${limit}`, (err, res) => callback && callback(err, res && res.itemInfoList), request);
     }
 
     addListItem(listId, options, callback) {
@@ -1755,7 +1755,7 @@ class AlexaRemote extends EventEmitter {
         };
 
         // send request
-        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${listId}/items`, (err, res) => callback && callback(err, res && res.itemInfoList), request);
+        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${encodeURIComponent(listId)}/items`, (err, res) => callback && callback(err, res && res.itemInfoList), request);
     }
 
     updateListItem(listId, listItemId, options, callback) {
@@ -1818,7 +1818,7 @@ class AlexaRemote extends EventEmitter {
         };
 
         // send request
-        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${listId}/items/${listItemId}?version =${options.version}`, (err, res) => callback && callback(err, res && res.itemInfoList), request);
+        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(listItemId)}?version=${encodeURIComponent(options.version)}`, (err, res) => callback && callback(err, res && res.itemInfoList), request);
     }
 
     deleteListItem(listId, listItemId, options, callback) {
@@ -1840,7 +1840,7 @@ class AlexaRemote extends EventEmitter {
         };
 
         // send request
-        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${listId}/items/${listItemId}?version=${options.version}`, callback, request);
+        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(listItemId)}?version=${encodeURIComponent(options.version)}`, callback, request);
     }
 
     getWakeWords(callback) {

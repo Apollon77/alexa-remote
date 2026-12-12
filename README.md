@@ -53,6 +53,7 @@ Thank you for that work.
 * (@Apollon77) Return an error when a login provides no `macDms`, or when Amazon returns no access token for the push connection. Before, the requests were repeated endlessly
 * (@Apollon77) Detect an invalid cookie on later initializations after a login with the same instance
 * (@Apollon77) Update dependencies
+* (dmunozfer) Fix version parameter for lists
 
 ### 8.1.1 (2026-08-15)
 * (GiacomoCa) Alexa-Cookie fixes for 2FA and redirects during Logins
