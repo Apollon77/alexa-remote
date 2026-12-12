@@ -1,6 +1,46 @@
 const http2 = require('http2');
 const EventEmitter = require('events');
 
+// An incomplete message that gets larger than this is discarded
+const MAX_MESSAGE_SIZE = 1024 * 1024;
+
+/**
+ * Finds the end of the JSON object that starts at `start`. Braces inside of strings are ignored.
+ * A multipart boundary ("\r\n--") also ends the object. JSON strings can not contain raw line breaks, so the
+ * object is broken in this case and the following messages are not lost.
+ *
+ * @param {Buffer} buffer received data
+ * @param {number} start index of the opening brace
+ * @returns {number} index after the object, -1 when the object is not complete yet
+ */
+function findJsonEnd(buffer, start) {
+    let depth = 0;
+    let inString = false;
+    for (let i = start; i < buffer.length; i++) {
+        const char = String.fromCharCode(buffer[i]);
+        if (char === '\r' && buffer.toString('latin1', i, i + 4) === '\r\n--') {
+            return i;
+        }
+        if (inString) {
+            if (char === '\\' && buffer[i + 1] !== 0x0d) {
+                i++; // skip the escaped character, but not a boundary
+            } else if (char === '"') {
+                inString = false;
+            }
+        } else if (char === '"') {
+            inString = true;
+        } else if (char === '{') {
+            depth++;
+        } else if (char === '}') {
+            depth--;
+            if (depth === 0) {
+                return i + 1;
+            }
+        }
+    }
+    return -1;
+}
+
 class AlexaHttp2Push extends EventEmitter {
 
     constructor(options, update_access_token) {
@@ -171,14 +211,16 @@ class AlexaHttp2Push extends EventEmitter {
                         }
                     });
 
+                    let initialized = false;
+                    let buffer = Buffer.alloc(0);
                     this.stream.on('data', (chunk) => {
                         if (this.stop) {
                             this.stream && this.stream.end();
                             this.client && this.client.close();
                             return;
                         }
-                        chunk = chunk.toString();
-                        if (chunk.startsWith('------')) {
+                        if (!initialized && chunk.toString('latin1', 0, 6) === '------') {
+                            initialized = true;
                             this.client.ping(() => onPingResponse(false));
 
                             this.pingPongInterval = setInterval(() => {
@@ -201,39 +243,24 @@ class AlexaHttp2Push extends EventEmitter {
                                     this.connectionActive = false;
                                 }, 30000);
                             }, 180000);
-
-                            return;
                         }
-                        if (chunk.startsWith('Content-Type: application/json')) {
-                            const json_start = chunk.indexOf('{');
-                            const json_end = chunk.lastIndexOf('}');
-                            if (json_start === -1 || json_end === -1) {
-                                this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Unexpected ResponseCould not find json in chunk: ${chunk}`);
+
+                        buffer = Buffer.concat([buffer, chunk]);
+                        let start;
+                        while (!this.stop && (start = buffer.indexOf('{')) !== -1) {
+                            const end = findJsonEnd(buffer, start);
+                            if (end === -1) {
+                                if (buffer.length > MAX_MESSAGE_SIZE) {
+                                    this.emitSafely('unexpected-response', `Message too large, discarded: ${buffer.toString('utf8', start, start + 200)}...`);
+                                    break;
+                                }
                                 return;
                             }
-                            const message = chunk.substring(json_start, json_end + 1);
-                            try {
-                                const data = JSON.parse(message);
-                                if (!data || !data.directive || !data.directive.payload || !Array.isArray(data.directive.payload.renderingUpdates)) {
-                                    this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Unexpected ResponseCould not find renderingUpdates in json: ${message}`);
-                                    return;
-                                }
-                                data.directive.payload.renderingUpdates.forEach(update => {
-                                    if (!update || !update.resourceMetadata) {
-                                        this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Unexpected ResponseCould not find resourceMetadata in renderingUpdates: ${message}`);
-                                    }
-                                    const dataContent = JSON.parse(update.resourceMetadata);
-
-                                    const command = dataContent.command;
-                                    const payload = JSON.parse(dataContent.payload);
-
-                                    this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Command ${command}: ${JSON.stringify(payload, null, 4)}`);
-                                    this.emit('command', command, payload);
-                                });
-                            } catch (err) {
-                                this.emit('unexpected-response', `Could not parse json: ${message}: ${err.message}`);
-                            }
+                            const message = buffer.toString('utf8', start, end);
+                            buffer = buffer.subarray(end);
+                            this.handleMessage(message);
                         }
+                        buffer = Buffer.alloc(0);
                     });
 
                     this.stream.on('close', onHttp2Close);
@@ -295,6 +322,49 @@ class AlexaHttp2Push extends EventEmitter {
                     onHttp2Close();
                 }
             }, 30000);
+        });
+    }
+
+    /** Emits an event from the stream handler, where an error thrown by a listener would end the process. */
+    emitSafely(event, ...args) {
+        try {
+            this.emit(event, ...args);
+        } catch (err) {
+            this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Error in listener for ${event}: ${err.stack}`);
+        }
+    }
+
+    handleMessage(message) {
+        let data;
+        try {
+            data = JSON.parse(message);
+        } catch (err) {
+            this.emitSafely('unexpected-response', `Could not parse json: ${message}: ${err.message}`);
+            return;
+        }
+        if (!data.directive || !data.directive.payload || !Array.isArray(data.directive.payload.renderingUpdates)) {
+            this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Unexpected Response: Could not find renderingUpdates in json: ${message}`);
+            return;
+        }
+        data.directive.payload.renderingUpdates.forEach(update => {
+            if (!update || !update.resourceMetadata) {
+                this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Unexpected Response: Could not find resourceMetadata in renderingUpdates: ${message}`);
+                return;
+            }
+            let command;
+            let payload;
+            try {
+                const dataContent = JSON.parse(update.resourceMetadata);
+                command = dataContent.command;
+                payload = JSON.parse(dataContent.payload);
+            } catch (err) {
+                this.emitSafely('unexpected-response', `Could not parse json: ${message}: ${err.message}`);
+                return;
+            }
+
+            this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Command ${command}: ${JSON.stringify(payload, null, 4)}`);
+            this.errorRetryCounter = 0;
+            this.emitSafely('command', command, payload);
         });
     }
 

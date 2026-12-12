@@ -59,6 +59,9 @@ Thank you for that work.
 * (@Apollon77) Update dependencies
 * (dmunozfer) Fix version parameter for lists
 * (dmunozfer) Adding, updating and deleting shopping list items returns an error with `statusCode` and `retryAfter` for every HTTP error and is no longer repeated automatically
+* (GermanBluefox, @Apollon77) Process push messages that are split into several data chunks, and several messages in one chunk. Before, larger messages like player state and media events were lost
+* (GermanBluefox, @Apollon77) Report push messages that can not be parsed as `ws-unknown-message`
+* (@Apollon77) Start the ping timer of the push connection only once. Before, each received message boundary started another timer
 * (Voodoo2man) Add `rebootDevice` to restart devices that support it
 
 ### 8.1.1 (2026-08-15)
