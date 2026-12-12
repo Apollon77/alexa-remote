@@ -153,16 +153,17 @@ class AlexaHttp2Push extends EventEmitter {
 
                 const retryDelay = (immediateReconnect || this.errorRetryCounter === 1) ? 1 : Math.min(60, this.errorRetryCounter * 5);
                 this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Retry Connection in ${retryDelay}s`);
-                if (code !== undefined || reason !== undefined) {
-                    this.emit('disconnect', true, `Retry Connection in ${retryDelay}s (${code}: ${reason})`);
-                } else {
-                    this.emit('disconnect', true, `Retry Connection in ${retryDelay}s`);
-                }
+                // Listeners may call disconnect(), which has to find the timer to cancel it
                 this.reconnectTimeout && clearTimeout(this.reconnectTimeout);
                 this.reconnectTimeout = setTimeout(() => {
                     this.reconnectTimeout = null;
                     this.connect();
                 }, retryDelay * 1000);
+                if (code !== undefined || reason !== undefined) {
+                    this.emit('disconnect', true, `Retry Connection in ${retryDelay}s (${code}: ${reason})`);
+                } else {
+                    this.emit('disconnect', true, `Retry Connection in ${retryDelay}s`);
+                }
             };
 
             const onPingResponse = (resetErrorCount) => {
