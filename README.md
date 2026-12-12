@@ -44,8 +44,7 @@ Thank you for that work.
 
 ## Changelog:
 ### __WORK IN PROGRESS__
-* (@Apollon77) Continue with the existing cookie when a cookie refresh fails but the cookie is still valid
-* (@Apollon77) Stop the login proxy when the registration fails after the login
+* (@Apollon77) Continue with the existing cookie when a cookie refresh fails after Amazon accepted the refresh token and the cookie is still valid
 
 ### 8.1.1 (2026-08-15)
 * (GiacomoCa) Alexa-Cookie fixes for 2FA and redirects during Logins

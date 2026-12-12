@@ -103,11 +103,6 @@ const SmartHomeEndpointsGraphQlQuery = `query Endpoints {
 `;
 
 
-/** alexa-cookie2 reports "login proxy is waiting for the user" as an error that contains the proxy URL. */
-function isLoginPrompt(err) {
-    return !!err && err.message.includes('Please open http');
-}
-
 class AlexaRemote extends EventEmitter {
 
     constructor() {
@@ -218,17 +213,11 @@ class AlexaRemote extends EventEmitter {
             if (!self.cookie) {
                 self._options.logger && self._options.logger('Alexa-Remote: No cookie given, generate one');
                 self._options.cookieJustCreated = true;
-                let loginPromptReported = false;
                 self.generateCookie(self._options.email, self._options.password, function(err, res) {
                     if (!err && res) {
                         self.setCookie(res); // update
                         self.alexaCookie.stopProxyServer();
                         return callback (null);
-                    }
-                    if (isLoginPrompt(err)) {
-                        loginPromptReported = true;
-                    } else if (loginPromptReported) { // without it, the running proxy belongs to another login
-                        self.stopProxyServer();
                     }
                     callback(err);
                 });
@@ -247,12 +236,14 @@ class AlexaRemote extends EventEmitter {
                     self.refreshCookie(function(err, res) {
                         if (err || !res) {
                             self._options.logger && self._options.logger(`Alexa-Remote: Error from refreshing cookies: ${err && err.message}`);
+                            // alexa-cookie2 stores a new accessToken in the object as soon as Amazon accepted the refresh token
+                            const refreshTokenAccepted = registrationData.accessToken !== previousRegistrationData.accessToken;
                             // A failed refresh can leave a new cookie with the old csrf. A changed tokenDate means a parallel refresh succeeded.
                             if (registrationData.tokenDate === previousRegistrationData.tokenDate) {
                                 Object.assign(registrationData, previousRegistrationData);
                             }
                             return self.checkAuthentication(authenticated => {
-                                if (authenticated && self.macDms && self.cookieData) {
+                                if (authenticated && refreshTokenAccepted && self.macDms && self.cookieData) {
                                     self._options.logger && self._options.logger('Alexa-Remote: Existing cookie is still valid, continue with it');
                                     return callback(null);
                                 }
