@@ -67,7 +67,7 @@ class AlexaHttp2Push extends EventEmitter {
 
     connect() {
         this.inClosing = false;
-        this.update_access_token(token => {
+        this.update_access_token((err, token) => {
             if (this.stop) {
                 // The push was disconnected while the token request was in
                 // flight (e.g. a re-init called disconnect()). Do not open a
@@ -153,16 +153,17 @@ class AlexaHttp2Push extends EventEmitter {
 
                 const retryDelay = (immediateReconnect || this.errorRetryCounter === 1) ? 1 : Math.min(60, this.errorRetryCounter * 5);
                 this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Retry Connection in ${retryDelay}s`);
-                if (code !== undefined || reason !== undefined) {
-                    this.emit('disconnect', true, `Retry Connection in ${retryDelay}s (${code}: ${reason})`);
-                } else {
-                    this.emit('disconnect', true, `Retry Connection in ${retryDelay}s`);
-                }
+                // Listeners may call disconnect(), which has to find the timer to cancel it
                 this.reconnectTimeout && clearTimeout(this.reconnectTimeout);
                 this.reconnectTimeout = setTimeout(() => {
                     this.reconnectTimeout = null;
                     this.connect();
                 }, retryDelay * 1000);
+                if (code !== undefined || reason !== undefined) {
+                    this.emit('disconnect', true, `Retry Connection in ${retryDelay}s (${code}: ${reason})`);
+                } else {
+                    this.emit('disconnect', true, `Retry Connection in ${retryDelay}s`);
+                }
             };
 
             const onPingResponse = (resetErrorCount) => {
@@ -182,6 +183,11 @@ class AlexaHttp2Push extends EventEmitter {
                 }
             };
 
+            if (err) {
+                onHttp2Close('No access token', err.message);
+                return;
+            }
+
             try {
                 this.client = http2.connect(`https://${http2Options[':authority']}`,  () => {
                     if (!this.client) {
@@ -200,8 +206,8 @@ class AlexaHttp2Push extends EventEmitter {
                     this.stream.on('response', async (headers) => {
                         if (headers[':status'] === 403) {
                             this._options.logger && this._options.logger('Alexa-Remote HTTP2-PUSH: Error 403 .... refresh token');
-                            this.update_access_token(token => {
-                                if (token) {
+                            this.update_access_token((err, token) => {
+                                if (!err) {
                                     this.access_token = token;
                                 }
                                 onHttp2Close(headers[':status'], undefined, this.errorRetryCounter < 3);

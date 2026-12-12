@@ -569,26 +569,9 @@ class AlexaRemote extends EventEmitter {
             this.alexahttp2Push.disconnect();
             this.alexahttp2Push = null;
         }
-        if (!this.authApiBearerToken) {
-            this.updateApiBearerToken((err) => {
-                if (err) {
-                    this._options.logger && this._options.logger('Alexa-Remote: Initializing WS-MQTT Push Connection failed because no Access-Token available!');
-                } else {
-                    return this.initPushConnection();
-                }
-            });
-            return;
-        }
         this.alexahttp2Push = new AlexaHttp2Push(this._options, (callback) => {
             this._options.logger && this._options.logger('Alexa-Remote: Update access token ...');
-            this.updateApiBearerToken((err) => {
-                if (err) {
-                    this._options.logger && this._options.logger('Alexa-Remote: Initializing WS-MQTT Push Connection failed because no Access-Token available!');
-                    callback(null);
-                } else {
-                    callback(this.authApiBearerToken);
-                }
-            });
+            this.updateApiBearerToken(err => callback(err, this.authApiBearerToken));
         });
         if (!this.alexahttp2Push) return;
 

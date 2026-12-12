@@ -43,6 +43,9 @@ Thank you for that work.
 * docu docu docu (sorry ... will come)
 
 ## Changelog:
+### __WORK IN PROGRESS__
+* (@Apollon77) Retry the push connection when no access token is available. Before, a failed token request on the first connection left the push connection off without an event
+
 ### 8.2.0 (2026-12-12)
 * (@Apollon77) Prevent that a request is sent again after each timed cookie refresh when the cookie had expired before this request
 * (@Apollon77) Prevent that a request is sent after a login when it was already reported as failed
