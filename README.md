@@ -43,7 +43,7 @@ Thank you for that work.
 * docu docu docu (sorry ... will come)
 
 ## Changelog:
-### __WORK IN PROGRESS__
+### 8.2.1 (2026-12-12)
 * (@Apollon77) Retry the push connection when no access token is available. Before, a failed token request on the first connection left the push connection off without an event
 * (@Apollon77) Detect a lost push connection when Amazon does not answer a ping, and reconnect. Before, no `ws-disconnect` was emitted, the connection was not restored and no updates were received
 * (@Apollon77) Close the push connection on `stop()` and before a new push connection is initialized. Before, the connection and its ping timer stayed active
