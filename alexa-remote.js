@@ -119,6 +119,7 @@ class AlexaRemote extends EventEmitter {
         this.csrf = null;
         this.cookieData = null;
         this.pendingCookieRefresh = null;
+        this.cookieRefreshCallback = null;
         this.ownerCustomerId = null;
         this.endpoints = null;
 
@@ -173,7 +174,14 @@ class AlexaRemote extends EventEmitter {
         this.emit('cookie', this.cookie, this.csrf, this.macDms);
     }
 
-    init(cookie, callback) {
+    /**
+     * @param {string|object} cookie cookie string or the options object
+     * @param {(err?: Error) => void} [callback] called with the result of this initialization
+     * @param {((err?: Error) => void)|null} [refreshCallback] called with the result of each later timed cookie refresh.
+     *   The default is `callback`. A request that repeats the initialization has to keep the callback of the application here.
+     */
+    init(cookie, callback, refreshCallback = callback) {
+        this.cookieRefreshCallback = refreshCallback || null;
         if (typeof cookie === 'object') {
             this._options = cookie;
             if (!this._options.userAgent) {
@@ -286,7 +294,7 @@ class AlexaRemote extends EventEmitter {
                         return getCookie(continueWithCookie);
                     }
                     delete this._options.cookie;
-                    return this.init(this._options, callback);
+                    return this.init(this._options, callback, refreshCallback);
                 }
                 this.lastAuthCheck = new Date().getTime();
                 if (this.cookieRefreshTimeout) {
@@ -298,7 +306,7 @@ class AlexaRemote extends EventEmitter {
                         this.cookieRefreshTimeout = null;
                         this._options.cookie = this.cookieData;
                         delete this._options.csrf;
-                        this.init(this._options, callback);
+                        this.init(this._options, refreshCallback);
                     }, this._options.cookieRefreshInterval);
                 }
                 this.getEndpoints((err, endpoints) => {
@@ -1268,13 +1276,17 @@ class AlexaRemote extends EventEmitter {
             this._options.logger && this._options.logger('Alexa-Remote: Authentication check Error, try re-init');
             delete this._options.csrf;
             delete this._options.cookie;
+            let requestFinished = false;
             this.init(this._options, function(err) {
+                // A login reports an error with the login URL first and its result later
+                if (requestFinished) return;
+                requestFinished = true;
                 if (err) {
                     this._options.logger && this._options.logger('Alexa-Remote: Authentication check Error and renew unsuccessful. STOP');
                     return callback && callback(new Error('Cookie invalid, Renew unsuccessful'));
                 }
                 return this.httpsGet(path, callback, flags);
-            });
+            }, this.cookieRefreshCallback);
         });
     }
 
