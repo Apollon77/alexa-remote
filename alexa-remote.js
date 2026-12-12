@@ -1215,7 +1215,7 @@ class AlexaRemote extends EventEmitter {
     }
 
     httpsGetAuthApi(path, callback, flags = {}) {
-        if (!this.endpoints && !this.endpoints.alexaApiUrl) {
+        if (!this.endpoints || !this.endpoints.alexaApiUrl) {
             this._options.logger && this._options.logger(`Alexa-Remote: No endpoint set for alexaApiUrl: ${JSON.stringify(this.endpoints)}`);
             return callback && callback(new Error(`No endpoint set for alexaApiUrl: ${JSON.stringify(this.endpoints)}`));
         }

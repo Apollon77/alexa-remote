@@ -52,6 +52,7 @@ Thank you for that work.
 * (@Apollon77) Start the login when the cookie is still invalid after a refresh, or when no registration data exists for a refresh, also when `macDms` is missing. Before, the initialization was repeated endlessly
 * (@Apollon77) Return an error when a login provides no `macDms`, or when Amazon returns no access token for the push connection. Before, the requests were repeated endlessly
 * (@Apollon77) Detect an invalid cookie on later initializations after a login with the same instance
+* (@Apollon77) Return an error instead of crashing when an API request needs the Alexa API endpoint and the endpoint is not known
 * (@Apollon77) Update dependencies
 * (dmunozfer) Fix version parameter for lists
 
