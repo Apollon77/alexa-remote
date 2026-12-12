@@ -58,6 +58,7 @@ Thank you for that work.
 * (@Apollon77) Return an error instead of crashing when an API request needs the Alexa API endpoint and the endpoint is not known
 * (@Apollon77) Update dependencies
 * (dmunozfer) Fix version parameter for lists
+* (dmunozfer) Adding, updating and deleting shopping list items returns an error with `statusCode` and `retryAfter` for every HTTP error and is no longer repeated automatically
 
 ### 8.1.1 (2026-08-15)
 * (GiacomoCa) Alexa-Cookie fixes for 2FA and redirects during Logins

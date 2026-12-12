@@ -80,6 +80,12 @@ declare module "alexa-remote2" {
 
     export type CallbackWithErrorAndBody = <T>(err?: Error, body?: T) => void;
 
+    /** The error of a failed HTTP response contains the status code and, when present, the Retry-After header. */
+    export type CallbackWithHttpErrorAndBody = <T>(
+        err?: Error & { statusCode?: number; retryAfter?: string },
+        body?: T
+    ) => void;
+
     export type SerialOrName = Serial | string;
 
     export type SerialOrNameOrArray = SerialOrName | SerialOrName[]
@@ -384,21 +390,21 @@ declare module "alexa-remote2" {
         addListItem(
             listId: string,
             options: ListItemOptions,
-            callback: CallbackWithErrorAndBody
+            callback: CallbackWithHttpErrorAndBody
         ): void;
 
         updateListItem(
             listId: string,
             listItemId: string,
             options: ListItemOptions,
-            callback: CallbackWithErrorAndBody
+            callback: CallbackWithHttpErrorAndBody
         ): void;
 
         deleteListItem(
             listId: string,
             listItemId: string,
             options: ListItemOptions,
-            callback: CallbackWithErrorAndBody
+            callback: CallbackWithHttpErrorAndBody
         ): void;
 
         getWakeWords(callback: CallbackWithErrorAndBody): void;
