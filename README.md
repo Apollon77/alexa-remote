@@ -43,7 +43,7 @@ Thank you for that work.
 * docu docu docu (sorry ... will come)
 
 ## Changelog:
-### __WORK IN PROGRESS__
+### 8.2.0 (2026-12-12)
 * (@Apollon77) Prevent that a request is sent again after each timed cookie refresh when the cookie had expired before this request
 * (@Apollon77) Prevent that a request is sent after a login when it was already reported as failed
 * (@Apollon77) Continue with the existing cookie when a cookie refresh fails and the cookie is still valid. The login starts when Amazon returns no access token or the cookie is invalid
