@@ -232,23 +232,26 @@ class AlexaRemote extends EventEmitter {
                     self._options.logger && self._options.logger('Alexa-Remote: former registration data exist, try refresh');
                     self._options.logger && self._options.logger(JSON.stringify(self._options.formerRegistrationData));
                     const registrationData = self._options.formerRegistrationData;
-                    const previousRegistrationData = { ...registrationData };
+                    const { accessToken, localCookie, tokenDate } = registrationData;
                     self.refreshCookie(function(err, res) {
                         if (err || !res) {
                             self._options.logger && self._options.logger(`Alexa-Remote: Error from refreshing cookies: ${err && err.message}`);
-                            // alexa-cookie2 stores a new accessToken in the object as soon as Amazon accepted the refresh token
-                            const refreshTokenAccepted = registrationData.accessToken !== previousRegistrationData.accessToken;
                             // A failed refresh can leave a new cookie with the old csrf. A changed tokenDate means a parallel refresh succeeded.
-                            if (registrationData.tokenDate === previousRegistrationData.tokenDate) {
-                                Object.assign(registrationData, previousRegistrationData);
+                            if (registrationData.tokenDate === tokenDate) {
+                                registrationData.localCookie = localCookie;
                             }
-                            return self.checkAuthentication(authenticated => {
-                                if (authenticated && refreshTokenAccepted && self.macDms && self.cookieData) {
-                                    self._options.logger && self._options.logger('Alexa-Remote: Existing cookie is still valid, continue with it');
-                                    return callback(null);
-                                }
+                            const login = () => {
                                 self.cookie = null;
                                 getCookie(callback);
+                            };
+                            // alexa-cookie2 stores a new accessToken in the object as soon as Amazon accepted the refresh token
+                            if (registrationData.accessToken === accessToken || !self.macDms || !self.cookieData) {
+                                return login();
+                            }
+                            return self.checkAuthentication(authenticated => {
+                                if (!authenticated) return login();
+                                self._options.logger && self._options.logger('Alexa-Remote: Existing cookie is still valid, continue with it');
+                                callback(null);
                             });
                         }
                         self.setCookie(res); // update
