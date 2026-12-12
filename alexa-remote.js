@@ -1754,7 +1754,7 @@ class AlexaRemote extends EventEmitter {
         };
 
         // send request
-        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(listItemId)}?version =${options.version}`, (err, res) => callback && callback(err, res && res.itemInfoList), request);
+        this.httpsGet(`https://www.${this._options.amazonPage}/alexashoppinglists/api/v2/lists/${encodeURIComponent(listId)}/items/${encodeURIComponent(listItemId)}?version=${encodeURIComponent(options.version)}`, (err, res) => callback && callback(err, res && res.itemInfoList), request);
     }
 
     deleteListItem(listId, listItemId, options, callback) {
