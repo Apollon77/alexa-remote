@@ -603,7 +603,8 @@ class AlexaRemote extends EventEmitter {
         this.alexahttp2Push.on('connect', () => {
             this.emit('ws-connect');
         });
-        this.alexahttp2Push.on('unknown', (incomingMsg) => {
+        this.alexahttp2Push.on('unexpected-response', (incomingMsg) => {
+            this._options.logger && this._options.logger(`Alexa-Remote: Unexpected push message: ${incomingMsg}`);
             this.emit('ws-unknown-message', incomingMsg);
         });
         this.alexahttp2Push.on('command', (command, payload) => {
