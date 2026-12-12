@@ -43,6 +43,10 @@ Thank you for that work.
 * docu docu docu (sorry ... will come)
 
 ## Changelog:
+### __WORK IN PROGRESS__
+* (@Apollon77) Keep using the existing cookie when a cookie refresh fails and only request a new login when the cookie is no longer valid
+* (@Apollon77) Stop the login proxy when the login fails after the proxy was used
+
 ### 8.1.1 (2026-08-15)
 * (GiacomoCa) Alexa-Cookie fixes for 2FA and redirects during Logins
 

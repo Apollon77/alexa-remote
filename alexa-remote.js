@@ -103,6 +103,13 @@ const SmartHomeEndpointsGraphQlQuery = `query Endpoints {
 `;
 
 
+const COOKIE_REFRESH_RETRY_INTERVAL = 60 * 60 * 1000;
+
+/** alexa-cookie2 reports "login proxy is waiting for the user" as an error that contains the proxy URL. */
+function isLoginPrompt(err) {
+    return !!err && err.message.includes('Please open http');
+}
+
 class AlexaRemote extends EventEmitter {
 
     constructor() {
@@ -209,15 +216,35 @@ class AlexaRemote extends EventEmitter {
         }
 
         const self = this;
+        let refreshFailed = false;
+
+        function scheduleCookieRefresh() {
+            self.cancelCookieRefresh();
+            if (!self._options.cookieRefreshInterval) return;
+            const delay = refreshFailed
+                ? Math.min(COOKIE_REFRESH_RETRY_INTERVAL, self._options.cookieRefreshInterval)
+                : self._options.cookieRefreshInterval;
+            self.cookieRefreshTimeout = setTimeout(() => {
+                self.cookieRefreshTimeout = null;
+                self._options.cookie = self.cookieData;
+                delete self._options.csrf;
+                self.init(self._options, callback);
+            }, delay);
+        }
+
         function getCookie(callback) {
             if (!self.cookie) {
                 self._options.logger && self._options.logger('Alexa-Remote: No cookie given, generate one');
                 self._options.cookieJustCreated = true;
+                self.cancelCookieRefresh(); // a refresh would interrupt the login
                 self.generateCookie(self._options.email, self._options.password, function(err, res) {
                     if (!err && res) {
                         self.setCookie(res); // update
                         self.alexaCookie.stopProxyServer();
                         return callback (null);
+                    }
+                    if (!isLoginPrompt(err)) {
+                        self.stopProxyServer();
                     }
                     callback(err);
                 });
@@ -231,11 +258,15 @@ class AlexaRemote extends EventEmitter {
                     }
                     self._options.logger && self._options.logger('Alexa-Remote: former registration data exist, try refresh');
                     self._options.logger && self._options.logger(JSON.stringify(self._options.formerRegistrationData));
+                    const registrationData = self._options.formerRegistrationData;
+                    const registrationDataBeforeRefresh = { ...registrationData };
                     self.refreshCookie(function(err, res) {
                         if (err || !res) {
-                            self._options.logger && self._options.logger('Alexa-Remote: Error from refreshing cookies');
-                            self.cookie = null;
-                            return getCookie(callback); // error on refresh
+                            self._options.logger && self._options.logger(`Alexa-Remote: Error from refreshing cookies, check if the existing cookie is still valid: ${err && err.message}`);
+                            refreshFailed = true;
+                            // alexa-cookie2 updates the object during the refresh, so cookie and csrf may not match after an error
+                            Object.assign(registrationData, registrationDataBeforeRefresh);
+                            return callback(null);
                         }
                         self.setCookie(res); // update
                         return callback(null);
@@ -257,31 +288,22 @@ class AlexaRemote extends EventEmitter {
             if (!this.csrf) return callback && callback(new Error('no csrf found'));
             this.checkAuthentication((authenticated, err) => {
                 if (err && authenticated === null) {
+                    if (refreshFailed) scheduleCookieRefresh();
                     return callback && callback(new Error(`Error while checking Authentication: ${err}`));
                 }
                 this._options.logger && this._options.logger(`Alexa-Remote: Authentication checked: ${authenticated}`);
-                if ((!authenticated && !this._options.cookieJustCreated) || !this.macDms) {
+                if ((!authenticated && (refreshFailed || !this._options.cookieJustCreated)) || !this.macDms) {
                     this._options.logger && !this.macDms && this._options.logger('Alexa-Remote: JWT missing, forcing a refresh ...');
                     this._options.logger && this._options.logger('Alexa-Remote: Cookie was set, but authentication invalid');
                     delete this._options.cookie;
                     delete this._options.csrf;
                     delete this._options.localCookie;
                     delete this._options.macDms;
+                    if (refreshFailed) this.cookie = null; // forces a new login
                     return this.init(this._options, callback);
                 }
                 this.lastAuthCheck = new Date().getTime();
-                if (this.cookieRefreshTimeout) {
-                    clearTimeout(this.cookieRefreshTimeout);
-                    this.cookieRefreshTimeout = null;
-                }
-                if (this._options.cookieRefreshInterval) {
-                    this.cookieRefreshTimeout = setTimeout(() => {
-                        this.cookieRefreshTimeout = null;
-                        this._options.cookie = this.cookieData;
-                        delete this._options.csrf;
-                        this.init(this._options, callback);
-                    }, this._options.cookieRefreshInterval);
-                }
+                scheduleCookieRefresh();
                 this.getEndpoints((err, endpoints) => {
                     if (!err && endpoints && endpoints.websiteApiUrl) {
                         this.endpoints = endpoints;
@@ -1094,11 +1116,16 @@ class AlexaRemote extends EventEmitter {
         });
     }
 
-    stop() {
+    /** @private */
+    cancelCookieRefresh() {
         if (this.cookieRefreshTimeout) {
             clearTimeout(this.cookieRefreshTimeout);
             this.cookieRefreshTimeout = null;
         }
+    }
+
+    stop() {
+        this.cancelCookieRefresh();
         if (this.alexahttp2Push) {
             this.alexahttp2Push.disconnect();
         }
