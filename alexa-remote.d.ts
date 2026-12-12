@@ -597,7 +597,7 @@ declare module "alexa-remote2" {
 
         rebootDevice(
             serialOrName: SerialOrName,
-            callback: CallbackWithErrorAndBody
+            callback?: CallbackWithHttpErrorAndBody
         ): void;
 
         getAutomationRoutines(

@@ -59,6 +59,7 @@ Thank you for that work.
 * (@Apollon77) Update dependencies
 * (dmunozfer) Fix version parameter for lists
 * (dmunozfer) Adding, updating and deleting shopping list items returns an error with `statusCode` and `retryAfter` for every HTTP error and is no longer repeated automatically
+* (Voodoo2man) Add `rebootDevice` to restart devices that support it
 
 ### 8.1.1 (2026-08-15)
 * (GiacomoCa) Alexa-Cookie fixes for 2FA and redirects during Logins
