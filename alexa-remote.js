@@ -1335,11 +1335,7 @@ class AlexaRemote extends EventEmitter {
 
             if (err || !body) { // Method 'DELETE' may return HTTP STATUS 200 without body
                 this._options.logger && this._options.logger(`Alexa-Remote: Response: No body (code=${res && res.statusCode})`);
-                return typeof res.statusCode === 'number' && res.statusCode >= 200 && res.statusCode < 300 ? callback(null, {'success': true}) : callback(new Error(`HTTP ${res && res.statusCode ? res.statusCode : 'request'}: no body`), null);
-            }
-
-            if (flags.checkStatus && (typeof res.statusCode !== 'number' || res.statusCode < 200 || res.statusCode >= 300)) {
-                return callback(new Error(`HTTP ${res && res.statusCode ? res.statusCode : 'request'}`), null);
+                return typeof res.statusCode === 'number' && res.statusCode >= 200 && res.statusCode < 300 ? callback(null, {'success': true}) : callback(new Error('no body'), null);
             }
 
             if (flags && flags.handleAsText) {
@@ -1945,7 +1941,7 @@ class AlexaRemote extends EventEmitter {
                     authorization: `Bearer ${this.authApiBearerToken}`,
                     'user-agent': 'AmazonWebView/AmazonAlexa/2.2.556530.0/iOS/16.6/iPhone',
                 },
-                checkStatus: true,
+                failOnHttpError: true,
                 data,
             });
         });
