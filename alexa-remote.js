@@ -1225,11 +1225,17 @@ class AlexaRemote extends EventEmitter {
         return this.httpsGetCall(path,callback, flags);
     }
 
+    /**
+     * With `flags.failOnHttpError`, a response with a status other than 2xx is reported as an error with `statusCode`
+     * and, when the header is present, `retryAfter`. The request is then not repeated automatically.
+     * Use it for requests that must not be sent twice.
+     */
     httpsGetCall(path, callback, flags = {}) {
         const handleResponse = (err, res, body) => {
-            if (flags.listMutation) {
+            if (flags.failOnHttpError) {
                 if (res.statusCode < 200 || res.statusCode >= 300) {
-                    const failure = new Error(`Shopping list request failed (HTTP ${res.statusCode})`);
+                    this._options.logger && this._options.logger(`Alexa-Remote: Response: Status: ${res.statusCode}: ${body}`);
+                    const failure = new Error(`Request failed (HTTP ${res.statusCode})`);
                     failure.statusCode = res.statusCode;
                     const retryAfter = res.headers['retry-after'];
                     if (retryAfter !== undefined) failure.retryAfter = retryAfter;
@@ -1243,7 +1249,7 @@ class AlexaRemote extends EventEmitter {
                 return callback(new Error('401 Unauthorized'), null);
             }
 
-            if (!err && typeof res.statusCode === 'number' && res.statusCode === 503 && !flags.listMutation && !flags.isRetry) {
+            if (!err && typeof res.statusCode === 'number' && res.statusCode === 503 && !flags.isRetry) {
                 this._options.logger && this._options.logger('Alexa-Remote: Response: 503 ... Retrying once');
                 flags.isRetry = true;
                 return setTimeout(() => this.httpsGetCall(path, callback, flags), Math.floor(Math.random() * 500) + 500);
@@ -1270,7 +1276,7 @@ class AlexaRemote extends EventEmitter {
                 }
 
                 this._options.logger && this._options.logger(`Alexa-Remote: Response: No/Invalid JSON : ${body}`);
-                if ((body.includes('ThrottlingException')  || body.includes('Rate exceeded') || body.includes('Too many requests')) && !flags.listMutation && !flags.isRetry) {
+                if ((body.includes('ThrottlingException')  || body.includes('Rate exceeded') || body.includes('Too many requests')) && !flags.failOnHttpError && !flags.isRetry) {
                     let delay = Math.floor(Math.random() * 3000) + 10000;
                     if (body.includes('Too many requests')) {
                         delay += 20000 + Math.floor(Math.random() * 30000);
@@ -1288,7 +1294,7 @@ class AlexaRemote extends EventEmitter {
             // maybe set err AND body?
             // add x-amzn-ErrorType header to err? (e.g. 400 on /player: ExpiredPlayQueueException:http://internal.amazon.com/coral/com.amazon.dee.web.coral.model/)
             this._options.logger && this._options.logger(`Alexa-Remote: Response: ${JSON.stringify(ret)}`);
-            if ((body.includes('ThrottlingException') || body.includes('Rate exceeded') || body.includes('Too many requests')) && !flags.listMutation && !flags.isRetry) {
+            if ((body.includes('ThrottlingException') || body.includes('Rate exceeded') || body.includes('Too many requests')) && !flags.failOnHttpError && !flags.isRetry) {
                 let delay = Math.floor(Math.random() * 3000) + 10000;
                 if (body.includes('Too many requests')) {
                     delay += 20000 + Math.floor(Math.random() * 30000);
@@ -1687,7 +1693,7 @@ class AlexaRemote extends EventEmitter {
 
         // request options
         const request = {
-            listMutation: true,
+            failOnHttpError: true,
             'method': 'POST',
             'data': JSON.stringify({
                 items : [{
@@ -1758,7 +1764,7 @@ class AlexaRemote extends EventEmitter {
 
         // request options
         const request = {
-            listMutation: true,
+            failOnHttpError: true,
             'method': 'PUT',
             'data': JSON.stringify({
                 itemAttributesToUpdate,
@@ -1785,7 +1791,7 @@ class AlexaRemote extends EventEmitter {
 
         // request options
         const request = {
-            listMutation: true,
+            failOnHttpError: true,
             'method': 'DELETE',
         };
 
