@@ -289,7 +289,7 @@ declare module "alexa-remote2" {
 
         setCookie(_cookie: string): void;
 
-        init(cookie: string | InitOptions, callback: CallbackWithError);
+        init(cookie: string | InitOptions, callback?: CallbackWithError, refreshCallback?: CallbackWithError | null): void;
 
         prepare(callback: CallbackWithError): void;
 
