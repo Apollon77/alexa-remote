@@ -103,6 +103,9 @@ const SmartHomeEndpointsGraphQlQuery = `query Endpoints {
 `;
 
 
+// The requests of alexa-cookie2 have no timeout
+const COOKIE_REFRESH_TIMEOUT = 60 * 1000;
+
 class AlexaRemote extends EventEmitter {
 
     constructor() {
@@ -115,6 +118,7 @@ class AlexaRemote extends EventEmitter {
         this.cookie = null;
         this.csrf = null;
         this.cookieData = null;
+        this.pendingCookieRefresh = null;
         this.ownerCustomerId = null;
         this.endpoints = null;
 
@@ -162,6 +166,7 @@ class AlexaRemote extends EventEmitter {
             this.cookie = null;
             return;
         }
+        this.cookieData = this._options.formerRegistrationData || this.cookieData;
         this._options.csrf = this.csrf;
         this._options.cookie = this.cookie;
         this.macDms = this._options.macDms = this._options.macDms || (this.cookieData && this.cookieData.macDms);
@@ -209,10 +214,12 @@ class AlexaRemote extends EventEmitter {
         }
 
         const self = this;
+        let cookieJustCreated = false;
+        let refreshAttempted = false;
         function getCookie(callback) {
             if (!self.cookie) {
                 self._options.logger && self._options.logger('Alexa-Remote: No cookie given, generate one');
-                self._options.cookieJustCreated = true;
+                cookieJustCreated = true;
                 self.generateCookie(self._options.email, self._options.password, function(err, res) {
                     if (!err && res) {
                         self.setCookie(res); // update
@@ -231,28 +238,16 @@ class AlexaRemote extends EventEmitter {
                     }
                     self._options.logger && self._options.logger('Alexa-Remote: former registration data exist, try refresh');
                     self._options.logger && self._options.logger(JSON.stringify(self._options.formerRegistrationData));
-                    const registrationData = self._options.formerRegistrationData;
-                    const { accessToken, localCookie, tokenDate } = registrationData;
-                    self.refreshCookie(function(err, res) {
+                    refreshAttempted = true;
+                    self.refreshCookie(function(err, res, loginRequired) {
                         if (err || !res) {
                             self._options.logger && self._options.logger(`Alexa-Remote: Error from refreshing cookies: ${err && err.message}`);
-                            // A failed refresh can leave a new cookie with the old csrf. A changed tokenDate means a parallel refresh succeeded.
-                            if (registrationData.tokenDate === tokenDate) {
-                                registrationData.localCookie = localCookie;
+                            if (!loginRequired) {
+                                self._options.logger && self._options.logger('Alexa-Remote: Amazon did not reject the refresh token, continue with the existing cookie');
+                                return callback(null);
                             }
-                            const login = () => {
-                                self.cookie = null;
-                                getCookie(callback);
-                            };
-                            // alexa-cookie2 stores a new accessToken in the object as soon as Amazon accepted the refresh token
-                            if (registrationData.accessToken === accessToken || !self.macDms || !self.cookieData) {
-                                return login();
-                            }
-                            return self.checkAuthentication(authenticated => {
-                                if (!authenticated) return login();
-                                self._options.logger && self._options.logger('Alexa-Remote: Existing cookie is still valid, continue with it');
-                                callback(null);
-                            });
+                            self.cookie = null;
+                            return getCookie(callback);
                         }
                         self.setCookie(res); // update
                         return callback(null);
@@ -265,7 +260,7 @@ class AlexaRemote extends EventEmitter {
         }
 
         this.setCookie(cookie); // set initial cookie
-        getCookie((err) => {
+        const continueWithCookie = (err) => {
             if (typeof callback === 'function') callback = callback.bind(this);
             if (err) {
                 this._options.logger && this._options.logger('Alexa-Remote: Error from retrieving cookies');
@@ -277,13 +272,20 @@ class AlexaRemote extends EventEmitter {
                     return callback && callback(new Error(`Error while checking Authentication: ${err}`));
                 }
                 this._options.logger && this._options.logger(`Alexa-Remote: Authentication checked: ${authenticated}`);
-                if ((!authenticated && !this._options.cookieJustCreated) || !this.macDms) {
+                if ((!authenticated && !cookieJustCreated) || !this.macDms) {
                     this._options.logger && !this.macDms && this._options.logger('Alexa-Remote: JWT missing, forcing a refresh ...');
                     this._options.logger && this._options.logger('Alexa-Remote: Cookie was set, but authentication invalid');
-                    delete this._options.cookie;
+                    if (cookieJustCreated) {
+                        return callback && callback(new Error('Login returned no macDms'));
+                    }
                     delete this._options.csrf;
                     delete this._options.localCookie;
                     delete this._options.macDms;
+                    if (refreshAttempted || !this._options.formerRegistrationData) {
+                        this.cookie = null;
+                        return getCookie(continueWithCookie);
+                    }
+                    delete this._options.cookie;
                     return this.init(this._options, callback);
                 }
                 this.lastAuthCheck = new Date().getTime();
@@ -315,7 +317,8 @@ class AlexaRemote extends EventEmitter {
                     });
                 });
             });
-        });
+        };
+        getCookie(continueWithCookie);
     }
 
     prepare(callback) {
@@ -1126,12 +1129,56 @@ class AlexaRemote extends EventEmitter {
         this.alexaCookie.generateAlexaCookie(email, password, this._options, callback);
     }
 
+    /**
+     * Requests a new cookie with the refresh token of `formerRegistrationData`.
+     * A failed refresh does not change `formerRegistrationData`. The updated data is the `res` of the callback.
+     * Calls with the same refresh token share a running refresh and its result.
+     * After 60 seconds the refresh fails with the error code `ETIMEDOUT`.
+     *
+     * @param {(err: Error|null, res: object|null, loginRequired: boolean) => void} callback
+     *   `loginRequired` is true when Amazon answered without an access token or the registration data is incomplete.
+     *   It is false for network errors, unreadable answers and errors after Amazon accepted the refresh token.
+     */
     refreshCookie(callback) {
         if (!this.alexaCookie) this.alexaCookie = require('alexa-cookie2');
-        this.alexaCookie.refreshAlexaCookie(this._options, callback);
+
+        const formerRegistrationData = this._options && this._options.formerRegistrationData;
+        if (!formerRegistrationData) {
+            return callback && callback(new Error('No former registration data provided for Cookie Refresh'), null, true);
+        }
+        const { refreshToken, amazonPage } = formerRegistrationData;
+        if (this.pendingCookieRefresh && this.pendingCookieRefresh.refreshToken === refreshToken) {
+            this.pendingCookieRefresh.callbacks.push(callback);
+            return;
+        }
+
+        // alexa-cookie2 writes into this object before the refresh is complete.
+        // The old accessToken is removed, so a value shows that Amazon accepted the refresh token.
+        const registrationData = Object.assign({}, formerRegistrationData, { accessToken: undefined });
+        if (amazonPage) this._options.amazonPage = amazonPage;
+        const options = Object.assign({}, this._options, { formerRegistrationData: registrationData });
+
+        const refresh = this.pendingCookieRefresh = { refreshToken, callbacks: [callback] };
+        let finished = false;
+        const finish = (err, res) => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timeout);
+            if (this.pendingCookieRefresh === refresh) this.pendingCookieRefresh = null;
+            // Network errors have a code, an answer that is no JSON is a SyntaxError
+            const noUsableAnswer = !!err && (!!err.code || err instanceof SyntaxError);
+            const loginRequired = !registrationData.accessToken && !noUsableAnswer;
+            refresh.callbacks.forEach(cb => cb && cb(err, res, loginRequired));
+        };
+        const timeout = setTimeout(() => {
+            const err = Object.assign(new Error('Timeout while refreshing the cookie'), { code: 'ETIMEDOUT' });
+            finish(err, null);
+        }, COOKIE_REFRESH_TIMEOUT);
+        this.alexaCookie.refreshAlexaCookie(options, finish);
     }
 
     getAuthApiBearerToken(callback) {
+        if (!this.cookieData) return callback(new Error('No registration data available to request an access token'));
         if (!this.alexaCookie) this.alexaCookie = require('alexa-cookie2');
         const deviceAppName = (this._options.formerRegistrationData && this._options.formerRegistrationData.deviceAppName) || this.alexaCookie.getDeviceAppName(); // Use the App Name from last cookie response or use default one
         this.httpsGet(true, `https://api.${this._options.amazonPage}/auth/token`, (err, res) => {
@@ -1159,7 +1206,7 @@ class AlexaRemote extends EventEmitter {
         this.getAuthApiBearerToken((err, res) => {
             if (err || !res || !res.access_token || res.token_type !== 'bearer') {
                 this._options.logger && this._options.logger(`Alexa-Remote: Error getting auth token: ${err ? err.message : res}`);
-                return callback && callback(err);
+                return callback && callback(err || new Error('No access token received'));
             }
             this.authApiBearerToken = res.access_token;
             this.authApiBearerExpiry = Date.now() + res.expires_in * 1000;

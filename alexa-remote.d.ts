@@ -319,7 +319,9 @@ declare module "alexa-remote2" {
             callback: CallbackWithError
         ): void;
 
-        refreshCookie(callback: CallbackWithError): void;
+        refreshCookie(
+            callback: (err?: Error, res?: Record<string, any>, loginRequired?: boolean) => void
+        ): void;
 
         httpsGet(
             noCheck: boolean,
