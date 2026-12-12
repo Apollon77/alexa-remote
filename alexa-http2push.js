@@ -58,7 +58,6 @@ class AlexaHttp2Push extends EventEmitter {
         this.connectionActive = false;
         this.access_token = null;
         this.update_access_token = update_access_token;
-        this.inClosing = false;
     }
 
     isConnected() {
@@ -66,7 +65,6 @@ class AlexaHttp2Push extends EventEmitter {
     }
 
     connect() {
-        this.inClosing = false;
         this.update_access_token((err, token) => {
             if (this.stop) {
                 // The push was disconnected while the token request was in
@@ -109,38 +107,15 @@ class AlexaHttp2Push extends EventEmitter {
                 'user-agent': 'okhttp/4.3.2-SNAPSHOT',
             };
 
+            let closed = false;
             const onHttp2Close = (code, reason, immediateReconnect) => {
-                if (this.inClosing) return;
-                this.inClosing = true;
+                if (closed) return;
+                closed = true;
                 if (reason) {
                     reason = reason.toString();
                 }
-                try {
-                    this.stream && this.stream.destroy();
-                } catch (err) {
-                    // ignore
-                }
-                try {
-                    this.client && this.client.destroy();
-                } catch (err) {
-                    // ignore
-                }
-                this.client = null;
-                this.stream = null;
-                this.connectionActive = false;
+                this.closeConnection();
                 this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Close: ${code}: ${reason}`);
-                if (this.initTimeout) {
-                    clearTimeout(this.initTimeout);
-                    this.initTimeout = null;
-                }
-                if (this.pingPongInterval) {
-                    clearInterval(this.pingPongInterval);
-                    this.pingPongInterval = null;
-                }
-                if (this.pongTimeout) {
-                    clearTimeout(this.pongTimeout);
-                    this.pongTimeout = null;
-                }
                 if (this.stop) {
                     return;
                 }
@@ -166,13 +141,8 @@ class AlexaHttp2Push extends EventEmitter {
                 }
             };
 
-            const onPingResponse = (resetErrorCount) => {
-                if (this.initTimeout) {
-                    clearTimeout(this.initTimeout);
-                    this.initTimeout = null;
-                    this._options.logger && this._options.logger('Alexa-Remote HTTP2-PUSH: Initialization completed');
-                    this.emit('connect');
-                }
+            const onPingResponse = (err, resetErrorCount) => {
+                if (err) return; // the close event or a timeout ends the connection
                 if (this.pongTimeout) {
                     clearTimeout(this.pongTimeout);
                     this.pongTimeout = null;
@@ -180,6 +150,12 @@ class AlexaHttp2Push extends EventEmitter {
                 this.connectionActive = true;
                 if (resetErrorCount) {
                     this.errorRetryCounter = 0;
+                }
+                if (this.initTimeout) {
+                    clearTimeout(this.initTimeout);
+                    this.initTimeout = null;
+                    this._options.logger && this._options.logger('Alexa-Remote HTTP2-PUSH: Initialization completed');
+                    this.emit('connect');
                 }
             };
 
@@ -220,14 +196,9 @@ class AlexaHttp2Push extends EventEmitter {
                     let initialized = false;
                     let buffer = Buffer.alloc(0);
                     this.stream.on('data', (chunk) => {
-                        if (this.stop) {
-                            this.stream && this.stream.end();
-                            this.client && this.client.close();
-                            return;
-                        }
                         if (!initialized && chunk.toString('latin1', 0, 6) === '------') {
                             initialized = true;
-                            this.client.ping(() => onPingResponse(false));
+                            this.client.ping(err => onPingResponse(err, false));
 
                             this.pingPongInterval = setInterval(() => {
                                 if (!this.stream || !this.client) {
@@ -235,19 +206,16 @@ class AlexaHttp2Push extends EventEmitter {
                                 }
                                 this._options.logger && this._options.logger('Alexa-Remote HTTP2-PUSH: Send Ping');
                                 // console.log('SEND: ' + msg.toString('hex'));
+                                this.pongTimeout = setTimeout(() => {
+                                    this.pongTimeout = null;
+                                    onHttp2Close('Timeout', 'No Pong received after 30s');
+                                }, 30000);
+
                                 try {
-                                    this.client.ping(() => onPingResponse(true));
+                                    this.client.ping(err => onPingResponse(err, true));
                                 } catch (error) {
                                     this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Error on Ping ${error.message}`);
                                 }
-
-                                this.pongTimeout = setTimeout(() => {
-                                    this.pongTimeout = null;
-                                    this._options.logger && this._options.logger('Alexa-Remote HTTP2-PUSH: No Pong received after 30s');
-                                    this.stream && this.stream.end();
-                                    this.client && this.client.close();
-                                    this.connectionActive = false;
-                                }, 30000);
                             }, 180000);
                         }
 
@@ -276,8 +244,7 @@ class AlexaHttp2Push extends EventEmitter {
                         if (this.listenerCount('error')) {
                             this.emit('error', error);
                         }
-                        this.stream && this.stream.end();
-                        this.client && this.client.close();
+                        onHttp2Close(error.code, error.message);
                     });
                 });
 
@@ -288,8 +255,7 @@ class AlexaHttp2Push extends EventEmitter {
                     if (this.listenerCount('error')) {
                         this.emit('error', error);
                     }
-                    this.stream && this.stream.end();
-                    this.client && this.client.close();
+                    onHttp2Close(error.code, error.message);
                 });
 
                 // Session and stream errors are handled above, but an error
@@ -317,16 +283,7 @@ class AlexaHttp2Push extends EventEmitter {
             this.initTimeout && clearTimeout(this.initTimeout);
 
             this.initTimeout = setTimeout(() => {
-                this._options.logger && this._options.logger('Alexa-Remote HTTP2-PUSH: Initialization not done within 30s');
-                try {
-                    this.stream && this.stream.end();
-                    this.client && this.client.close();
-                } catch (err) {
-                    // just make sure
-                }
-                if (this.stream || !this.reconnectTimeout) { // it seems no close was emitted so far?!
-                    onHttp2Close();
-                }
+                onHttp2Close('Timeout', 'Initialization not done within 30s');
             }, 30000);
         });
     }
@@ -383,20 +340,28 @@ class AlexaHttp2Push extends EventEmitter {
             clearTimeout(this.pollingTimeout);
             this.pollingTimeout = null;
         }
-        if (this.initTimeout) {
-            clearTimeout(this.initTimeout);
-            this.initTimeout = null;
-        }
         this.stop = true;
-        if (!this.client && !this.stream) {
-            return;
-        }
-        try {
-            this.stream && this.stream.end();
-            this.client && this.client.close();
-        } catch (e) {
-            this.connectionActive && this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Disconnect error: ${e.message}`);
-        }
+        this.closeConnection();
+    }
+
+    /**
+     * Ends the connection immediately and stops its timers. A graceful `close()` of the http2 session waits for the
+     * push stream, which stays open, so it would never finish.
+     */
+    closeConnection() {
+        clearTimeout(this.initTimeout);
+        this.initTimeout = null;
+        clearInterval(this.pingPongInterval);
+        this.pingPongInterval = null;
+        clearTimeout(this.pongTimeout);
+        this.pongTimeout = null;
+        this.connectionActive = false;
+
+        const { client, stream } = this;
+        this.client = null;
+        this.stream = null;
+        stream && stream.destroy();
+        client && client.destroy();
     }
 }
 
