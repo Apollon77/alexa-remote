@@ -43,6 +43,20 @@ Thank you for that work.
 * docu docu docu (sorry ... will come)
 
 ## Changelog:
+### __WORK IN PROGRESS__
+* (@Apollon77) Continue with the existing cookie when a cookie refresh fails and the cookie is still valid. The login starts when Amazon returns no access token or the cookie is invalid
+* (@Apollon77) Return an error and keep the cookie when the network also fails during the authentication check after a failed cookie refresh
+* (@Apollon77) Prevent mixed cookie and CSRF data when one instance runs several cookie refreshes at the same time
+* (@Apollon77) Stop waiting for a cookie refresh after 60 seconds and continue with the existing cookie when it is still valid
+* (@Apollon77) Fix forced login and push connection crash when `cookie` is provided as string together with `formerRegistrationData`
+* (@Apollon77) Start the login when the cookie is still invalid after a refresh, or when no registration data exists for a refresh, also when `macDms` is missing. Before, the initialization was repeated endlessly
+* (@Apollon77) Return an error when a login provides no `macDms`, or when Amazon returns no access token for the push connection. Before, the requests were repeated endlessly
+* (@Apollon77) Use the `macDms` of a new login instead of keeping the previous one
+* (@Apollon77) Detect an invalid cookie on later initializations after a login with the same instance
+* (@Apollon77) Return an error instead of crashing when an API request needs the Alexa API endpoint and the endpoint is not known
+* (@Apollon77) Update dependencies
+* (dmunozfer) Fix version parameter for lists
+
 ### 8.1.1 (2026-08-15)
 * (GiacomoCa) Alexa-Cookie fixes for 2FA and redirects during Logins
 
