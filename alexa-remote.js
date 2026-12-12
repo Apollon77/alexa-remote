@@ -1208,7 +1208,7 @@ class AlexaRemote extends EventEmitter {
         this.getAuthApiBearerToken((err, res) => {
             if (err || !res || !res.access_token || res.token_type !== 'bearer') {
                 this._options.logger && this._options.logger(`Alexa-Remote: Error getting auth token: ${err ? err.message : res}`);
-                return callback && callback(err || new Error('Invalid auth token response'));
+                return callback && callback(err || new Error('No access token received'));
             }
             this.authApiBearerToken = res.access_token;
             this.authApiBearerExpiry = Date.now() + res.expires_in * 1000;
