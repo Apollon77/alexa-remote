@@ -169,7 +169,7 @@ class AlexaRemote extends EventEmitter {
         this.cookieData = this._options.formerRegistrationData || this.cookieData;
         this._options.csrf = this.csrf;
         this._options.cookie = this.cookie;
-        this.macDms = this._options.macDms = this._options.macDms || (this.cookieData && this.cookieData.macDms);
+        this.macDms = this._options.macDms = _cookie.macDms || this._options.macDms || (this.cookieData && this.cookieData.macDms);
         this.emit('cookie', this.cookie, this.csrf, this.macDms);
     }
 
@@ -1168,7 +1168,9 @@ class AlexaRemote extends EventEmitter {
             // Network errors have a code, an answer that is no JSON is a SyntaxError
             const noUsableAnswer = !!err && (!!err.code || err instanceof SyntaxError);
             const loginRequired = !registrationData.accessToken && !noUsableAnswer;
-            refresh.callbacks.forEach(cb => cb && cb(err, res, loginRequired));
+            // alexa-cookie2 can still write into res when an earlier request is answered late
+            const result = res && Object.assign({}, res);
+            refresh.callbacks.forEach(cb => cb && cb(err, result, loginRequired));
         };
         const timeout = setTimeout(() => {
             const err = Object.assign(new Error('Timeout while refreshing the cookie'), { code: 'ETIMEDOUT' });
