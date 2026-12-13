@@ -1,6 +1,6 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import type AlexaRemote from '../build/alexa-remote.js';
+import type { AlexaRemote } from 'alexa-remote2';
 import { FakeAmazon, createAlexa, call } from './helpers.mts';
 
 describe('createSequenceNode()', () => {

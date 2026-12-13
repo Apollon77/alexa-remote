@@ -1,6 +1,6 @@
 import { describe, it, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import type AlexaRemote from '../build/alexa-remote.js';
+import type { AlexaRemote } from 'alexa-remote2';
 import { FakeAmazon, createAlexa, call } from './helpers.mts';
 
 // 2024-05-10 10:00:00 local time

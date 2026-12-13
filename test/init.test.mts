@@ -1,7 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import AlexaRemote from '../build/alexa-remote.js';
-import { FakeAmazon, createAlexa, call, initOptions } from './helpers.mts';
+import type { AlexaRemote } from 'alexa-remote2';
+import { AlexaRemoteClass, FakeAmazon, createAlexa, call, initOptions } from './helpers.mts';
 
 describe('init()', () => {
     const fake = new FakeAmazon();
@@ -109,7 +109,7 @@ describe('init()', () => {
     it('emits the cookie event', async () => {
         const fake2 = new FakeAmazon();
         fake2.install();
-        const alexa2 = new AlexaRemote();
+        const alexa2 = new AlexaRemoteClass();
         let event: any[] | undefined;
         alexa2.on('cookie', (...args) => (event = args));
         await call(cb => alexa2.init(initOptions(), cb));
@@ -125,7 +125,7 @@ describe('init() errors', () => {
     it('reports an error if the authentication check fails', async () => {
         const fake = new FakeAmazon().on(/\/api\/customer-status/, { error: new Error('ECONNRESET') });
         fake.install();
-        const alexa = new AlexaRemote();
+        const alexa = new AlexaRemoteClass();
         const { err } = await call(cb => alexa.init(initOptions(), cb));
         fake.uninstall();
         alexa.stop();

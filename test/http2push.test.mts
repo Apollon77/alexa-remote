@@ -2,10 +2,10 @@ import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import http2 from 'node:http2';
 import { EventEmitter } from 'node:events';
-import AlexaHttp2PushModule from '../build/alexa-http2push.js';
+import { loadInternal } from './helpers.mts';
 
-const AlexaHttp2Push = (AlexaHttp2PushModule as any).default as typeof AlexaHttp2PushModule.default;
-const findJsonEnd = (AlexaHttp2PushModule as any).findJsonEnd as typeof AlexaHttp2PushModule.findJsonEnd;
+type Http2PushModule = typeof import('../build/esm/alexa-http2push.js');
+const { default: AlexaHttp2Push, findJsonEnd } = await loadInternal<Http2PushModule>('alexa-http2push.js');
 
 /** Fake HTTP/2 session that records the connection and lets the test push data */
 class FakeSession extends EventEmitter {

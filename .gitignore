@@ -91,3 +91,5 @@ $RECYCLE.BIN/
 src/**/*.js
 src/**/*.js.map
 src/**/*.d.ts
+!src/alexa-cookie2.d.ts
+!src/version.d.ts

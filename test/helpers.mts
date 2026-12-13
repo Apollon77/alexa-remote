@@ -1,7 +1,24 @@
 import https from 'node:https';
 import zlib from 'node:zlib';
 import { EventEmitter } from 'node:events';
-import AlexaRemote from '../build/alexa-remote.js';
+import { createRequire } from 'node:module';
+import type { AlexaRemote } from 'alexa-remote2';
+
+/** Module format of the build under test, see the npm scripts `test:esm` and `test:cjs` */
+export const format = process.env.TEST_FORMAT === 'cjs' ? 'cjs' : 'esm';
+const require = createRequire(import.meta.url);
+
+/**
+ * Loads a file of the build under test that is not part of the public API.
+ *
+ * @param file file name in the build directory
+ */
+export const loadInternal = async <T,>(file: string): Promise<T> =>
+    format === 'cjs' ? require(`../build/cjs/${file}`) : await import(`../build/esm/${file}`);
+
+/** The class as applications get it with require() or import */
+export const AlexaRemoteClass: typeof AlexaRemote =
+    format === 'cjs' ? require('alexa-remote2') : (await import('alexa-remote2')).default;
 
 /** Request as seen by the fake Amazon server */
 export type RecordedRequest = {
@@ -210,7 +227,7 @@ export const initOptions = (extra: Record<string, any> = {}): Record<string, any
  * @param extra additional init options
  */
 export const createAlexa = async (extra: Record<string, any> = {}): Promise<AlexaRemote> => {
-    const alexa = new AlexaRemote();
+    const alexa = new AlexaRemoteClass();
     await new Promise<void>((resolve, reject) =>
         alexa.init(initOptions(extra), err => (err ? reject(err) : resolve())),
     );

@@ -1,17 +1,14 @@
-import * as https from 'node:https';
+import https from 'node:https';
 import type { ClientRequest, IncomingMessage } from 'node:http';
-import * as querystring from 'node:querystring';
-import * as os from 'node:os';
-import * as zlib from 'node:zlib';
-import * as fsPath from 'node:path';
+import querystring from 'node:querystring';
+import os from 'node:os';
+import zlib from 'node:zlib';
 import { EventEmitter } from 'node:events';
+import alexaCookie2 from 'alexa-cookie2';
 import extend from 'extend';
 import { v1 as uuidv1 } from 'uuid';
-import AlexaHttp2Push from './alexa-http2push';
-/* eslint-disable import/no-duplicates */
-// namespace import is used to re-export all types via 'declare namespace AlexaRemote' below
-import type * as Types from './types';
-import type * as Responses from './responses';
+import AlexaHttp2Push from './alexa-http2push.js';
+import { version } from './version.js';
 import type {
     AscendingAlarmState,
     AuthTokenResponse,
@@ -39,7 +36,7 @@ import type {
     NotificationsResponse,
     RoutineSkillCatalogResponse,
     WakeWordsResponse,
-} from './responses';
+} from './responses.js';
 import type {
     AlexaCookie,
     AlexaRemoteOptions,
@@ -77,8 +74,7 @@ import type {
     Sound,
     Status,
     Value,
-} from './types';
-/* eslint-enable import/no-duplicates */
+} from './types.js';
 
 /** User agent of the official Alexa iOS app, used for all API requests */
 const officialUserAgent =
@@ -259,7 +255,7 @@ type PendingCookieRefresh = { refreshToken: string | undefined; callbacks: Refre
  * - `ws-device-activity`, `ws-volume-change`, `ws-media-change`, `ws-notification-change`, ...: push events
  * - `command`: every raw push command
  */
-class AlexaRemote extends EventEmitter {
+export class AlexaRemote extends EventEmitter {
     /** All known devices by serial number */
     serialNumbers: Record<string, Serial>;
     /** All known devices by account name (original and lower case, also with friendly name suffix) */
@@ -332,7 +328,7 @@ class AlexaRemote extends EventEmitter {
     cookieRefreshTimeout?: NodeJS.Timeout | null;
     /** Push connection handler */
     alexahttp2Push?: AlexaHttp2Push | null;
-    /** alexa-cookie2 module (loaded on demand) */
+    /** alexa-cookie2 module */
     alexaCookie?: AlexaCookie;
 
     /**
@@ -456,8 +452,7 @@ class AlexaRemote extends EventEmitter {
                 }
             }
             if (this._options.apiUserAgentPostfix === undefined) {
-                // eslint-disable-next-line @typescript-eslint/no-require-imports
-                this._options.apiUserAgentPostfix = `AlexaRemote/${require(fsPath.join(__dirname, '..', 'package.json')).version}`;
+                this._options.apiUserAgentPostfix = `AlexaRemote/${version}`;
             }
             this._options.amazonPage ||= 'amazon.de';
             this.baseUrl = `alexa.${this._options.amazonPage}`;
@@ -1584,12 +1579,9 @@ class AlexaRemote extends EventEmitter {
         }
     }
 
-    /** alexa-cookie2 is loaded on demand, because it is only needed for the cookie handling */
     private getAlexaCookie(): AlexaCookie {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const alexaCookie: AlexaCookie = this.alexaCookie ?? require('alexa-cookie2');
-        this.alexaCookie = alexaCookie;
-        return alexaCookie;
+        this.alexaCookie ??= alexaCookie2;
+        return this.alexaCookie;
     }
 
     /**
@@ -5884,109 +5876,6 @@ class AlexaRemote extends EventEmitter {
     }
 }
 
-// Re-export all public types, so that they are available as `import { InitOptions } from 'alexa-remote2'`
-// eslint-disable-next-line @typescript-eslint/no-namespace
-declare namespace AlexaRemote {
-    export type MacDms = Types.MacDms;
-    export type FormerRegistrationData = Types.FormerRegistrationData;
-    export type AlexaRemoteOptions = Types.AlexaRemoteOptions;
-    export type InitOptions = Types.InitOptions;
-    export type AppDevice = Types.AppDevice;
-    export type Serial = Types.Serial;
-    export type CallbackWithError = Types.CallbackWithError;
-    export type CallbackWithErrorAndBody<T = any> = Types.CallbackWithErrorAndBody<T>;
-    export type HttpError = Types.HttpError;
-    export type CallbackWithHttpErrorAndBody<T = any> = Types.CallbackWithHttpErrorAndBody<T>;
-    export type RefreshCookieCallback = Types.RefreshCookieCallback;
-    export type AuthenticationCallback = Types.AuthenticationCallback;
-    export type SerialOrName = Types.SerialOrName;
-    export type SerialOrNameOrArray = Types.SerialOrNameOrArray;
-    export type Value = Types.Value;
-    export type SequenceValue = Types.SequenceValue;
-    export type Sound = Types.Sound;
-    export type Status = Types.Status;
-    export type Notification = Types.Notification;
-    export type NotificationRecurrence = Types.NotificationRecurrence;
-    export type NotificationV2 = Types.NotificationV2;
-    export type GetContactsOptions = Types.GetContactsOptions;
-    export type ListItemOptions = Types.ListItemOptions;
-    export type GetCustomerHistoryRecordsOptions = Types.GetCustomerHistoryRecordsOptions;
-    export type GetActivitiesOptions = Types.GetActivitiesOptions;
-    export type GetConversationsOptions = Types.GetConversationsOptions;
-    export type GetAuthenticationDetails = Types.GetAuthenticationDetails;
-    export type SmartHomeDeviceQueryEntry = Types.SmartHomeDeviceQueryEntry;
-    export type MessageCommands = Types.MessageCommands;
-    export type SequenceNodeCommand = Types.SequenceNodeCommand;
-    export type SequenceType = Types.SequenceType;
-    export type EntityType = Types.EntityType;
-    export type SequenceNodeDetails = Types.SequenceNodeDetails;
-    export type MultiSequenceCommand = Types.MultiSequenceCommand;
-    export type SequenceNode = Types.SequenceNode;
-    export type SequenceNodeStructure = Types.SequenceNodeStructure;
-    export type SequenceCommandObject = Types.SequenceCommandObject;
-    export type HttpsGetFlags = Types.HttpsGetFlags;
-    export type Endpoints = Types.Endpoints;
-    // responses, push messages and events
-    export type VoiceHistoryRecordItem = Responses.VoiceHistoryRecordItem;
-    export type CustomerHistoryRecord = Responses.CustomerHistoryRecord;
-    export type CustomerHistoryRecordsResponse = Responses.CustomerHistoryRecordsResponse;
-    export type CustomerHistoryEntry = Responses.CustomerHistoryEntry;
-    export type DeviceActivityEvent = Responses.DeviceActivityEvent;
-    export type MediaImage = Responses.MediaImage;
-    export type NowPlayingData = Responses.NowPlayingData;
-    export type NowPlayingUpdatedPush = Responses.NowPlayingUpdatedPush;
-    export type ListItemChangePush = Responses.ListItemChangePush;
-    export type TodoChangeEvent = Responses.TodoChangeEvent;
-    export type CustomerStatusResponse = Responses.CustomerStatusResponse;
-    export type AuthTokenResponse = Responses.AuthTokenResponse;
-    export type CommsAccount = Responses.CommsAccount;
-    export type CommsName = Responses.CommsName;
-    export type CommsIdentity = Responses.CommsIdentity;
-    export type ContactNumber = Responses.ContactNumber;
-    export type Contact = Responses.Contact;
-    export type DeviceInfo = Responses.DeviceInfo;
-    export type DevicesResponse = Responses.DevicesResponse;
-    export type DeviceAddress = Responses.DeviceAddress;
-    export type DevicePreferences = Responses.DevicePreferences;
-    export type DevicePreferencesResponse = Responses.DevicePreferencesResponse;
-    export type WakeWord = Responses.WakeWord;
-    export type WakeWordsResponse = Responses.WakeWordsResponse;
-    export type BluetoothPairedDevice = Responses.BluetoothPairedDevice;
-    export type BluetoothState = Responses.BluetoothState;
-    export type BluetoothResponse = Responses.BluetoothResponse;
-    export type DeviceVolume = Responses.DeviceVolume;
-    export type DeviceVolumesResponse = Responses.DeviceVolumesResponse;
-    export type DoNotDisturbStatus = Responses.DoNotDisturbStatus;
-    export type DoNotDisturbStatusResponse = Responses.DoNotDisturbStatusResponse;
-    export type DeviceWifiDetails = Responses.DeviceWifiDetails;
-    export type EqualizerEnabledResponse = Responses.EqualizerEnabledResponse;
-    export type EqualizerRangeResponse = Responses.EqualizerRangeResponse;
-    export type EqualizerSettingsResponse = Responses.EqualizerSettingsResponse;
-    export type NotificationsResponse = Responses.NotificationsResponse;
-    export type NotificationSoundsResponse = Responses.NotificationSoundsResponse;
-    export type DefaultNotificationSoundResponse = Responses.DefaultNotificationSoundResponse;
-    export type DeviceNotificationState = Responses.DeviceNotificationState;
-    export type AscendingAlarmState = Responses.AscendingAlarmState;
-    export type AscendingAlarmResponse = Responses.AscendingAlarmResponse;
-    export type MusicProvider = Responses.MusicProvider;
-    export type AutomationTrigger = Responses.AutomationTrigger;
-    export type AutomationRoutine = Responses.AutomationRoutine;
-    export type RoutineCatalogItem = Responses.RoutineCatalogItem;
-    export type RoutineSkillCatalogResponse = Responses.RoutineSkillCatalogResponse;
-    export type ListV2 = Responses.ListV2;
-    export type ListItemV2 = Responses.ListItemV2;
-    export type DopplerId = Responses.DopplerId;
-    export type VolumeChangePush = Responses.VolumeChangePush;
-    export type EqualizerStateChangePush = Responses.EqualizerStateChangePush;
-    export type AudioPlayerStatePush = Responses.AudioPlayerStatePush;
-    export type NotificationChangePush = Responses.NotificationChangePush;
-    export type MediaSessionsUpdatedPush = Responses.MediaSessionsUpdatedPush;
-    export type VolumeChangeEvent = Responses.VolumeChangeEvent;
-    export type EqualizerStateChangeEvent = Responses.EqualizerStateChangeEvent;
-    export type AudioPlayerStateChangeEvent = Responses.AudioPlayerStateChangeEvent;
-    export type NotificationChangeEvent = Responses.NotificationChangeEvent;
-    export type DndStateChangeEvent = Responses.DndStateChangeEvent;
-    export type NowPlayingUpdatedEvent = Responses.NowPlayingUpdatedEvent;
-}
-
-export = AlexaRemote;
+export default AlexaRemote;
+export type * from './types.js';
+export type * from './responses.js';

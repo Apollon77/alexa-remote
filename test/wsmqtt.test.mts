@@ -1,9 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createVerify, generateKeyPairSync } from 'node:crypto';
-import AlexaWsMqttModule from '../build/alexa-wsmqtt.js';
+import { loadInternal } from './helpers.mts';
 
-const AlexaWsMqtt = (AlexaWsMqttModule as any).default as typeof AlexaWsMqttModule.default;
+type WsMqttModule = typeof import('../build/esm/alexa-wsmqtt.js');
+const { default: AlexaWsMqtt } = await loadInternal<WsMqttModule>('alexa-wsmqtt.js');
 
 // Messages captured from a real connection (see comments in alexa-wsmqtt.ts), they contain valid checksums
 const HANDSHAKE =

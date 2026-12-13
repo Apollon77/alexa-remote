@@ -40,12 +40,14 @@ Thank you for that work.
 
 ## Changelog:
 ### __WORK IN PROGRESS__
-* (GermanBluefox, @Apollon77) Migrate the code to TypeScript. The package contains the compiled code and the type definitions in `build/`, `require('alexa-remote2')` still returns the class
+* (GermanBluefox, @Apollon77) Migrate the code to TypeScript. `require('alexa-remote2')` still returns the class
+* (@Apollon77) Ship the package as CommonJS and as ES module, each with type definitions. `import AlexaRemote from 'alexa-remote2'` and `import { AlexaRemote } from 'alexa-remote2'` load the ES module. `require()` and `import` load separate copies of the class, so `instanceof` does not work between them
+* (@Apollon77) Load `alexa-cookie2` together with the package. Before, it was loaded when it was needed for the first time
 * (@Apollon77) BREAKING: Node.js 22.19 or newer is required
-* (@Apollon77) BREAKING for deep imports: Files like `alexa-remote2/alexa-remote.js` do not exist anymore, use `require('alexa-remote2')`
+* (@Apollon77) BREAKING for deep imports: Files like `alexa-remote2/alexa-remote.js` or `alexa-remote2/alexa-http2push.js` can not be loaded anymore, use `require('alexa-remote2')`
 * (@Apollon77) BREAKING: `updateListItem()` and `deleteListItem()` return an `Error` when mandatory options are missing. Before, the error was an array of strings
 * (@Apollon77) BREAKING for TypeScript: Types are generated from the code and corrected:
-  * Use `import AlexaRemote = require('alexa-remote2')`, or the default import with `esModuleInterop`
+  * In CommonJS use `import AlexaRemote = require('alexa-remote2')`, or the default import with `esModuleInterop`. In ES modules the types are named exports, e.g. `import type { InitOptions } from 'alexa-remote2'`
   * Parameters of callbacks can be `null` and the callback types are not generic functions anymore
   * `find()`, `createNotificationObject()`, `getAuthenticationDetails()`, `cookie` and `csrf` can be `null`
   * `friendlyNames` contains device objects, `executeAutomationRoutine()` needs the routine object and `executeSmarthomeDeviceAction()` an object with parameters
@@ -60,9 +62,14 @@ Thank you for that work.
 * (GermanBluefox) Add types for the responses of the Amazon APIs, the push messages and the events
 * (GermanBluefox) Add `getAuthenticationDetails()` again for compatibility. It always returns `null`, because Amazon removed the API
 * (GermanBluefox) Call the callback of `sendMultiSequenceCommand`, `deleteConversation` and `deleteListItem` also when optional parameters before it are omitted
-* (GermanBluefox) Return an error when `setReminder` is called with an unknown device
+* (GermanBluefox) Return an error when `setReminder()`, `executeAutomationRoutine()` or `sendMultiSequenceCommand()` is called with an unknown device. Before, they crashed, returned an unclear error or did not call the callback
+* (GermanBluefox) Add `isApiBearerTokenValid()` and the parameter `force` for `updateApiBearerToken()`
+* (GermanBluefox) Handle empty answers in `getLists()`, `getListItems()`, `getList()`, `getSmarthomeDevices()` and `getSmarthomeDevicesV2()` instead of crashing
+* (GermanBluefox) Allow to omit the options of `getListItems()` and `getCustomerHistoryRecords()`, and the callback of `getContacts()` and `getConversations()`. Before, this crashed
+* (GermanBluefox) Return `undefined` instead of `null` as result of the V2 list methods when a request fails. The error is unchanged
+* (GermanBluefox) Return `false` instead of `undefined` in `isWsMqttConnected()` when no push connection exists
 * (@Apollon77) Do not change the given notification object in `setNotification()`
-* (@Apollon77) Use the documented default values also when no callback is given, e.g. in `setTunein()`, `getPlayerQueue()` and `executeSmarthomeDeviceAction()`. Before, `undefined` was sent
+* (@Apollon77) Use the documented default values also when no callback is given, e.g. in `setTunein()`, `getCards()`, `getPlayerQueue()`, `getRoutineSkillCatalog()`, `setAuxControllerPortDirection()` and `executeSmarthomeDeviceAction()`. Before, `undefined` was sent
 * (@Apollon77) Return an error instead of crashing when `getSkills()` fails, and allow a cookie string for `init()` on a new instance
 * (@Apollon77) Stop the pending voice history query on `stop()`
 

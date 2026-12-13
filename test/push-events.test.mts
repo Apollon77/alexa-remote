@@ -2,7 +2,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http2 from 'node:http2';
 import { EventEmitter } from 'node:events';
-import type AlexaRemote from '../build/alexa-remote.js';
+import type { AlexaRemote } from 'alexa-remote2';
 import { FakeAmazon, createAlexa } from './helpers.mts';
 
 /** HTTP/2 session that never connects: the tests emit the push commands directly */

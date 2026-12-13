@@ -1,4 +1,4 @@
-let Alexa = require('../build/alexa-remote');
+let Alexa = require('..');
 let alexa = new Alexa();
 
 /***************************************************************/

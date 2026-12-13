@@ -1,7 +1,7 @@
 import WebSocket from 'ws';
 import { EventEmitter } from 'node:events';
-import * as crypto from 'node:crypto';
-import type { AlexaRemoteOptions, MacDms } from './types';
+import crypto from 'node:crypto';
+import type { AlexaRemoteOptions, MacDms } from './types.js';
 
 export type WsMqttMessage = {
     service?: string;

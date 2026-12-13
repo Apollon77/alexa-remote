@@ -1,6 +1,6 @@
-import * as http2 from 'node:http2';
+import http2 from 'node:http2';
 import { EventEmitter } from 'node:events';
-import type { AlexaRemoteOptions } from './types';
+import type { AlexaRemoteOptions } from './types.js';
 
 /**
  * Delivers an access token for the push connection.

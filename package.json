@@ -46,10 +46,12 @@
   },
   "scripts": {
     "prepare": "npm run build",
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/prepare-build.mjs && tsc -p tsconfig.json && tsc -p tsconfig.esm.json",
     "lint": "eslint src",
     "test": "npm run build && npm run test:unit",
-    "test:unit": "tsc -p test/tsconfig.json && node --test \"test/**/*.test.mts\"",
+    "test:unit": "tsc -p test/tsconfig.json && npm run test:esm && npm run test:cjs",
+    "test:esm": "node --test \"test/**/*.test.mts\"",
+    "test:cjs": "node --env-file=test/cjs.env --test \"test/**/*.test.mts\"",
     "release": "release-script"
   },
   "repository": {
@@ -66,7 +68,20 @@
     "build/",
     "LICENSE"
   ],
-  "types": "build/alexa-remote.d.ts",
-  "main": "build/alexa-remote.js",
+  "main": "build/cjs/index.cjs",
+  "types": "build/cjs/index.d.cts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./build/esm/alexa-remote.d.ts",
+        "default": "./build/esm/alexa-remote.js"
+      },
+      "require": {
+        "types": "./build/cjs/index.d.cts",
+        "default": "./build/cjs/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
   "readmeFilename": "README.md"
 }

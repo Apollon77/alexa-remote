@@ -29,11 +29,12 @@ This document describes how to use `alexa-remote2` in your own project and how t
 npm install alexa-remote2
 ```
 
-Node.js 22.19 or newer is required. The package ships compiled CommonJS code and TypeScript type definitions.
+Node.js 22.19 or newer is required. The package ships a CommonJS and an ES module build, each with TypeScript type
+definitions. `require()` and `import` load separate copies of the class, so `instanceof` does not work between them.
 
 ### Quick start
 
-JavaScript (CommonJS):
+JavaScript (in ES modules use `import AlexaRemote from 'alexa-remote2'` instead of `require()`):
 
 ```js
 const AlexaRemote = require('alexa-remote2');
@@ -62,7 +63,19 @@ alexa.init(
 );
 ```
 
-TypeScript:
+TypeScript (ES module):
+
+```ts
+import { AlexaRemote, type AlexaRemoteOptions } from 'alexa-remote2';
+
+const alexa = new AlexaRemote();
+const options: AlexaRemoteOptions = { cookie: storedCookieData, proxyOnly: true };
+alexa.init(options, err => {
+    /* ... */
+});
+```
+
+TypeScript (CommonJS):
 
 ```ts
 import AlexaRemote = require('alexa-remote2');
@@ -75,7 +88,8 @@ alexa.init(options, err => {
 });
 ```
 
-All public types (`AlexaRemoteOptions`, `Serial`, `Notification`, `SequenceNodeCommand`, ...) are available in the `AlexaRemote` namespace.
+All public types (`AlexaRemoteOptions`, `Serial`, `Notification`, `SequenceNodeCommand`, ...) are named exports of the ES module. In CommonJS they
+are available in the `AlexaRemote` namespace.
 
 An example with most options is in [`example/example.js`](example/example.js).
 
@@ -385,31 +399,40 @@ npm test
 
 ```
 src/
-  alexa-remote.ts      main class (exported with `export =`, so `require('alexa-remote2')` returns the class)
+  alexa-remote.ts      main class, entry point of the ES module build
+  index.cts            entry point of the CommonJS build, so that `require('alexa-remote2')` returns the class.
+                       New public types must be added to its AlexaRemote namespace
+  alexa-cookie2.d.ts   types of the alexa-cookie2 package
+  version.d.ts         types of the generated version.js
   alexa-http2push.ts   HTTP/2 push connection
   alexa-wsmqtt.ts      legacy WebSocket/MQTT push connection, not used by the main class
-  responses.ts         types of the Amazon responses, push messages and events, re-exported in the AlexaRemote namespace
-  types.ts             public types, re-exported in the AlexaRemote namespace
+  responses.ts         types of the Amazon responses, push messages and events
+  types.ts             public types
 test/
   helpers.mts          FakeAmazon, fixtures and helpers for the tests
   *.test.mts           tests (node:test)
+  types-*              type checks of the package as an application sees it
+  cjs.env              selects the CommonJS build for `npm run test:cjs`
   tsconfig.json        type check configuration for the tests
+scripts/
+  prepare-build.mjs    empties build/ and writes the files that TypeScript does not create
 example/
   example.js           usage example
-build/                 compiled output (generated, not committed)
+build/cjs, build/esm   compiled output (generated, not committed)
 ```
 
 The package publishes only `build/` and `LICENSE` (see `files` in `package.json`).
 
 ### npm scripts
 
-| Script              | Description                                                                                                    |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `npm run build`     | Compiles `src/` to `build/` (JS, `.d.ts`, source maps). Runs also after `npm install` and before `npm publish` |
-| `npm run lint`      | Lints `src/` with ESLint and Prettier                                                                          |
-| `npm test`          | Builds and runs the unit tests                                                                                 |
-| `npm run test:unit` | Type checks and runs the unit tests (needs an existing build)                                                  |
-| `npm run release`   | Creates a release (see [Releasing](#releasing))                                                                |
+| Script                                 | Description                                                                                                                       |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run build`                        | Compiles `src/` to `build/cjs` and `build/esm` (JS, `.d.ts`, source maps). Runs also after `npm install` and before `npm publish` |
+| `npm run lint`                         | Lints `src/` with ESLint and Prettier                                                                                             |
+| `npm test`                             | Builds and runs the unit tests                                                                                                    |
+| `npm run test:unit`                    | Type checks and runs the unit tests with both builds (needs an existing build)                                                    |
+| `npm run test:esm`, `npm run test:cjs` | Runs the unit tests with one build                                                                                                |
+| `npm run release`                      | Creates a release (see [Releasing](#releasing))                                                                                   |
 
 ### Tests
 
@@ -430,7 +453,7 @@ route table and records every request:
 ```ts
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import type AlexaRemote from '../build/alexa-remote.js';
+import type { AlexaRemote } from 'alexa-remote2';
 import { FakeAmazon, createAlexa, call } from './helpers.mts';
 
 describe('getPlayerInfo()', () => {
@@ -470,7 +493,7 @@ Use `mock.timers` from `node:test` for date-dependent code (see `test/notificati
 
 ### Code style
 
-- TypeScript in strict mode, compiled to CommonJS (`@tsconfig/node22`).
+- TypeScript in strict mode, compiled to CommonJS and ES modules (so no `require` or `__dirname` in `src/`) (`@tsconfig/node22`).
 - ESLint with `@iobroker/eslint-config` and Prettier (`eslint.config.mjs`, `prettier.config.mjs`). Run `npm run lint`
   before committing.
 - Use `node:` imports, arrow functions, optional chaining (`callback?.()`, `this._options.logger?.()`) and

@@ -22,6 +22,12 @@ export default [
         },
     },
     {
+        files: ['**/*.cts'],
+        rules: {
+            '@typescript-eslint/no-explicit-any': 'off',
+        },
+    },
+    {
         ignores: [
             'build/**/*',
             'node_modules/**/*',

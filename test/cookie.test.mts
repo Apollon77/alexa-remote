@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import AlexaRemote from '../build/alexa-remote.js';
-import { FakeAmazon, call, initOptions } from './helpers.mts';
+import type { AlexaRemote } from 'alexa-remote2';
+import { AlexaRemoteClass, FakeAmazon, call, initOptions } from './helpers.mts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -57,7 +57,7 @@ describe('cookie handling', () => {
         fake = new FakeAmazon();
         fake.install();
         cookie = new FakeCookie();
-        alexa = new AlexaRemote();
+        alexa = new AlexaRemoteClass();
         alexa.alexaCookie = cookie as any;
     });
 

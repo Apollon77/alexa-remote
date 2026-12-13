@@ -5,7 +5,7 @@
  * Amazon changes these structures without notice: fields that were only seen with `null` are typed as `unknown`,
  * fields that were not present in every response are optional. Enum like values list the values that were seen.
  */
-import type { AppDevice, Notification, Sound } from './types';
+import type { AppDevice, Notification, Sound } from './types.js';
 
 // ---------- account ----------
 
