@@ -168,6 +168,8 @@ export interface DeviceInfo {
     online: boolean;
     parentClusters: string[];
     postalCode: unknown;
+    /** Added by this library when `init()` loads the devices */
+    preferences?: DevicePreferences;
     registrationId: unknown;
     remainingBatteryLevel: unknown;
     serialNumber: string;

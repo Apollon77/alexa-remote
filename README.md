@@ -50,11 +50,12 @@ Thank you for that work.
   * In CommonJS use `import AlexaRemote = require('alexa-remote2')`, or the default import with `esModuleInterop`. In ES modules the types are named exports, e.g. `import type { InitOptions } from 'alexa-remote2'`
   * Parameters of callbacks can be `null` and the callback types are not generic functions anymore
   * `find()`, `createNotificationObject()`, `getAuthenticationDetails()`, `cookie` and `csrf` can be `null`
+  * `deviceTypeFriendlyName` of a device can be `null`
   * `friendlyNames` contains device objects, `executeAutomationRoutine()` needs the routine object and `executeSmarthomeDeviceAction()` an object with parameters
   * `sequencetype` is named `sequenceType`. `getAllDoNotDisturbDeviceStatus()` was removed, it never existed in the code
 * (GermanBluefox, @Apollon77) Keep the recurrence of an alarm when its time is changed or when it is switched on
 * (GermanBluefox) Read notifications with a browser user agent, because Amazon can answer the app user agent with "400 ThrottlingException"
-* (GermanBluefox) Renew the access token for the Alexa API and the push connection after 80 % of its lifetime. When Amazon rejects the token of the push connection (403), request a new token instead of using the cached one. Parallel requests share one token request
+* (GermanBluefox) Renew the access token for the Alexa API and the push connection after 80 % of its lifetime. When Amazon rejects the token of the push connection (403), request a new token instead of using the cached one. Parallel requests share one token request. When the renewal fails, the current token stays in use until it expires, and the renewal is repeated after one minute at the earliest
 * (GermanBluefox) Add event `ws-dnd-state-change` for "do not disturb" changes. They are not reported as `ws-unknown-command` anymore
 * (GermanBluefox) Add `deviceSerialNumber` and `deviceType` to `ws-now-playing-updated` when the device is known from the audio player state, otherwise they are `null`
 * (GermanBluefox) Add `device.reboot()` to the device objects

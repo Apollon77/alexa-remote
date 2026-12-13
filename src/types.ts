@@ -1,3 +1,5 @@
+import type { DeviceInfo } from './responses.js';
+
 /** Registration data of the virtual device that is registered at Amazon during the login */
 export type MacDms = {
     /** Private key of the registered (virtual) device */
@@ -118,7 +120,7 @@ export type Serial = {
     /** Customer ID of the device owner */
     deviceOwnerCustomerId: string;
     deviceType: string;
-    deviceTypeFriendlyName: string;
+    deviceTypeFriendlyName: string | null;
     essid: string;
     language: string;
     macAddress: string;
@@ -169,8 +171,8 @@ export type RefreshCookieCallback = (
 /** Callback of the authentication check */
 export type AuthenticationCallback = (authenticated: boolean | null, err?: Error | null) => void;
 
-/** Device object, serial number or name of a device */
-export type SerialOrName = Serial | string;
+/** Device object (also as returned by getDevices()), serial number or name of a device */
+export type SerialOrName = Serial | DeviceInfo | string;
 
 /** One or more devices */
 export type SerialOrNameOrArray = SerialOrName | SerialOrName[];

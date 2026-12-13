@@ -24,6 +24,7 @@ import type {
     DevicePreferencesResponse,
     DeviceVolumesResponse,
     DeviceWifiDetails,
+    DeviceInfo,
     DevicesResponse,
     DoNotDisturbStatusResponse,
     EqualizerEnabledResponse,
@@ -187,6 +188,9 @@ const SmartHomeEndpointsGraphQlQuery = `query Endpoints {
   }
 }
 `;
+
+/** Delay in ms until a failed early renewal of the access token is repeated */
+const TOKEN_RENEWAL_RETRY_DELAY = 60 * 1000;
 
 /** Maximum age in ms of a player state that identifies the device of a new playback session */
 const MAX_PLAYER_STATE_AGE = 60 * 1000;
@@ -1698,7 +1702,8 @@ export class AlexaRemote extends EventEmitter {
     /**
      * Makes sure that a valid access token for the Alexa API is available. A new token is requested when it is missing,
      * expired or 80 % of its lifetime have passed. Parallel calls share one request.
-     * When the request fails and the current token is not expired, the current token stays in use.
+     * When the request fails and the current token is not expired, the current token stays in use and the next request
+     * is sent after one minute at the earliest.
      *
      * @param callback called with an error if no usable token is available
      * @param force true when Amazon refused the current token. It is discarded immediately.
@@ -1729,6 +1734,8 @@ export class AlexaRemote extends EventEmitter {
                 );
                 if (!this.authApiBearerToken || Date.now() >= (this.authApiBearerExpiry ?? 0)) {
                     error = err || new Error('No access token received');
+                } else {
+                    this.authApiBearerRenewAt = Date.now() + TOKEN_RENEWAL_RETRY_DELAY;
                 }
             }
             callbacks.forEach(cb => cb(error));
@@ -3791,7 +3798,10 @@ export class AlexaRemote extends EventEmitter {
      * @param serialOrName serial number, name or the device object itself
      * @returns the device object or null/undefined if not found
      */
-    find(serialOrName: SerialOrName | null | undefined): Serial | null | undefined {
+    find(serialOrName: Serial | string | null | undefined): Serial | null | undefined;
+    find(device: DeviceInfo): DeviceInfo;
+    find(serialOrName: SerialOrName | null | undefined): Serial | DeviceInfo | null | undefined;
+    find(serialOrName: SerialOrName | null | undefined): Serial | DeviceInfo | null | undefined {
         if (typeof serialOrName === 'object') {
             return serialOrName;
         }

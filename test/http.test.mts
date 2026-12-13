@@ -1,4 +1,4 @@
-import { describe, it, before, after } from 'node:test';
+import { describe, it, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AlexaRemote } from 'alexa-remote2';
 import { FakeAmazon, createAlexa, call } from './helpers.mts';
@@ -273,6 +273,19 @@ describe('Alexa API requests (access token)', () => {
         alexa.authApiBearerRenewAt = Date.now() - 1;
         assert.ifError((await call(cb => alexa.httpsGetAuthApi('/v1/early', cb))).err);
         assert.equal(fake.last(/\/v1\/early/)!.headers.authorization, 'ACCESS');
+
+        // the next calls do not repeat the failed renewal, until one minute has passed
+        const requests = fake.find(/\/auth\/token/).length;
+        await call(cb => alexa.httpsGetAuthApi('/v1/early', cb));
+        assert.equal(fake.find(/\/auth\/token/).length, requests);
+        const now = Date.now();
+        mock.method(Date, 'now', () => now + 61000);
+        try {
+            await call(cb => alexa.httpsGetAuthApi('/v1/early', cb));
+        } finally {
+            mock.restoreAll();
+        }
+        assert.equal(fake.find(/\/auth\/token/).length, requests + 1);
 
         // an expired or refused token is not used
         alexa.authApiBearerExpiry = Date.now() - 1;

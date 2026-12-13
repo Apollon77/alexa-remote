@@ -22,9 +22,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  id-token: write  # Required for OIDC
-  contents: write
-  pull-requests: read
+  contents: read
 
 jobs:
   # Lints, builds and tests with the oldest supported and the current Node.js version
@@ -39,6 +37,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v7
         with:
@@ -56,6 +56,10 @@ jobs:
   # Deploys the final package to NPM
   deploy:
     needs: [check-and-lint]
+
+    permissions:
+      contents: write # Create the GitHub release
+      id-token: write # npm trusted publishing (OIDC)
 
     # Trigger this step only when a commit on master is tagged with a version number
     if: |
