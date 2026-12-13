@@ -113,7 +113,7 @@ export type Serial = {
     appDeviceList: AppDevice[];
     /** Capabilities like AUDIO_PLAYER, VOLUME_SETTING, ... */
     capabilities: string[];
-    charging: string;
+    charging: string | null;
     deviceAccountId: string;
     /** Device family like ECHO, KNIGHT, FIRE_TV, ... */
     deviceFamily: string;
@@ -121,13 +121,13 @@ export type Serial = {
     deviceOwnerCustomerId: string;
     deviceType: string;
     deviceTypeFriendlyName: string | null;
-    essid: string;
-    language: string;
-    macAddress: string;
+    essid: string | null;
+    language: string | null;
+    macAddress: string | null;
     online: boolean;
-    postalCode: string;
-    registrationId: string;
-    remainingBatteryLevel: string;
+    postalCode: string | null;
+    registrationId: string | null;
+    remainingBatteryLevel: string | null;
     /** Serial number of the device */
     serialNumber: string;
     softwareVersion: string;

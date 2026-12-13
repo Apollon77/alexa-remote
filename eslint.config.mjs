@@ -23,6 +23,12 @@ export default [
     },
     {
         files: ['**/*.cts'],
+        languageOptions: {
+            parserOptions: {
+                projectService: false,
+                project: './tsconfig.cjs.json',
+            },
+        },
         rules: {
             '@typescript-eslint/no-explicit-any': 'off',
         },

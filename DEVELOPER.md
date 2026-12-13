@@ -91,7 +91,7 @@ alexa.init(options, err => {
 All public types (`AlexaRemoteOptions`, `Serial`, `Notification`, `SequenceNodeCommand`, ...) are named exports of the ES module. In CommonJS they
 are available in the `AlexaRemote` namespace.
 
-An example with most options is in [`example/example.js`](example/example.js).
+An example with most options is in [`example/example.cjs`](example/example.cjs).
 
 ### Cookie handling
 
@@ -385,7 +385,7 @@ alexa.stop();
 
 ### Requirements
 
-- Node.js 22.19 or newer (the CI uses Node.js 22.19 and 24)
+- Node.js 22.19 or newer (the CI uses Node.js 22.19, 24 and 26)
 - npm
 
 ```bash
@@ -417,7 +417,7 @@ test/
 scripts/
   prepare-build.mjs    empties build/ and writes the files that TypeScript does not create
 example/
-  example.js           usage example
+  example.cjs          usage example
 build/cjs, build/esm   compiled output (generated, not committed)
 ```
 
@@ -493,7 +493,8 @@ Use `mock.timers` from `node:test` for date-dependent code (see `test/notificati
 
 ### Code style
 
-- TypeScript in strict mode, compiled to CommonJS and ES modules (so no `require` or `__dirname` in `src/`) (`@tsconfig/node22`).
+- TypeScript in strict mode (based on `@tsconfig/node22`). The sources are ES modules and are also compiled to CommonJS
+  (`tsconfig.cjs.json`), so do not use `require`, `__dirname` or `import.meta` in `src/`.
 - ESLint with `@iobroker/eslint-config` and Prettier (`eslint.config.mjs`, `prettier.config.mjs`). Run `npm run lint`
   before committing.
 - Use `node:` imports, arrow functions, optional chaining (`callback?.()`, `this._options.logger?.()`) and
@@ -506,7 +507,7 @@ Use `mock.timers` from `node:test` for date-dependent code (see `test/notificati
 
 `.github/workflows/test-and-release.yml` runs on pushes to branches without a slash in the name, on version tags and on pull requests:
 
-1. **check-and-lint** – runs `npm run lint` and `npm test` with the oldest supported Node.js version and Node.js 24.
+1. **check-and-lint** – runs `npm run lint` and `npm test` with the oldest supported Node.js version, Node.js 24 and Node.js 26.
 2. **deploy** – only for version tags: publishes to npm and creates a GitHub release. The `prepare` script creates the build.
 
 Add `[skip ci]` to the commit message to skip the workflow.

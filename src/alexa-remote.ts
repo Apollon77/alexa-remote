@@ -202,47 +202,55 @@ const COOKIE_REFRESH_TIMEOUT = 60 * 1000;
 const WEEK_DAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 
 /**
+ * Converts a recurring pattern (e.g. "P1D", "XXXX-WD", "XXXX-WE" or "XXXX-WXX-1") into frequency and week days.
+ *
+ * @param pattern `recurringPattern` of a notification
+ * @returns frequency and week days or undefined if the pattern is missing or unknown
+ */
+const parseRecurringPattern = (
+    pattern: string | null | undefined,
+): Pick<NotificationRecurrence, 'freq' | 'byDay'> | undefined => {
+    if (pattern === 'P1D') {
+        return { freq: 'DAILY' };
+    }
+    if (pattern === 'XXXX-WD') {
+        // working days
+        return { freq: 'WEEKLY', byDay: WEEK_DAYS.slice(0, 5) };
+    }
+    if (pattern === 'XXXX-WE') {
+        // weekend
+        return { freq: 'WEEKLY', byDay: WEEK_DAYS.slice(5) };
+    }
+    // single week day: 1 = Monday ... 7 = Sunday
+    const day = pattern?.match(/^XXXX-WXX-([1-7])$/);
+    return day ? { freq: 'WEEKLY', byDay: [WEEK_DAYS[Number(day[1]) - 1]] } : undefined;
+};
+
+/**
  * Extracts the recurrence of an (old style) notification in the format of the V2 Alexa API.
- * The recurrence rule data is preferred; if it is not available, the recurring pattern
- * (e.g. "P1D", "XXXX-WD", "XXXX-WE" or "XXXX-WXX-1") is converted.
+ * Each value is taken from the recurrence rule data. The recurring pattern only provides values that are missing there.
  *
  * @param notification notification as returned by `getNotifications()`
  * @returns the recurrence or undefined if the notification is not recurring
  */
 const getNotificationRecurrence = (notification: Notification): NotificationRecurrence | undefined => {
     const rule = notification.rRuleData;
-    if (rule?.frequency) {
-        const recurrence: NotificationRecurrence = { freq: rule.frequency, interval: rule.intervals?.[0] || 1 };
-        if (rule.byWeekDays?.length) {
-            recurrence.byDay = rule.byWeekDays;
-        }
-        if (rule.byMonths?.length) {
-            recurrence.byMonth = rule.byMonths;
-        }
-        return recurrence;
-    }
+    const pattern = parseRecurringPattern(notification.recurringPattern);
+    const ruleDays = rule?.byWeekDays?.length ? rule.byWeekDays : undefined;
 
-    const pattern = notification.recurringPattern;
-    if (pattern === 'P1D') {
-        return { freq: 'DAILY', interval: 1 };
+    const freq = rule?.frequency || (ruleDays ? 'WEEKLY' : pattern?.freq);
+    if (!freq) {
+        return undefined;
     }
-    if (pattern === 'XXXX-WD') {
-        // working days
-        return { freq: 'WEEKLY', byDay: WEEK_DAYS.slice(0, 5), interval: 1 };
+    const recurrence: NotificationRecurrence = { freq, interval: rule?.intervals?.[0] || 1 };
+    const byDay = ruleDays ?? (pattern?.freq === freq ? pattern.byDay : undefined);
+    if (byDay) {
+        recurrence.byDay = byDay;
     }
-    if (pattern === 'XXXX-WE') {
-        // weekend
-        return { freq: 'WEEKLY', byDay: WEEK_DAYS.slice(5), interval: 1 };
+    if (rule?.byMonths?.length) {
+        recurrence.byMonth = rule.byMonths;
     }
-    // single week day: 1 = Monday ... 7 = Sunday
-    const day = pattern?.match(/^XXXX-WXX-([1-7])$/);
-    if (day) {
-        return { freq: 'WEEKLY', byDay: [WEEK_DAYS[Number(day[1]) - 1]], interval: 1 };
-    }
-    if (rule?.byWeekDays?.length) {
-        return { freq: 'WEEKLY', byDay: rule.byWeekDays, interval: rule.intervals?.[0] || 1 };
-    }
-    return undefined;
+    return recurrence;
 };
 
 type PendingCookieRefresh = { refreshToken: string | undefined; callbacks: RefreshCookieCallback[] };
@@ -4895,6 +4903,11 @@ export class AlexaRemote extends EventEmitter {
      * @param callback called with (error, result)
      */
     getDevicePreferences(callback?: CallbackWithErrorAndBody<DevicePreferencesResponse>): void;
+    getDevicePreferences(serialOrName: SerialOrName, callback?: CallbackWithErrorAndBody<DevicePreferences>): void;
+    getDevicePreferences(
+        serialOrName: null | undefined,
+        callback?: CallbackWithErrorAndBody<DevicePreferencesResponse>,
+    ): void;
     getDevicePreferences(
         serialOrName: SerialOrName | null | undefined,
         callback?: CallbackWithErrorAndBody<DevicePreferences | DevicePreferencesResponse>,

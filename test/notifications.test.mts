@@ -170,6 +170,22 @@ describe('notifications', () => {
         assert.deepEqual(v2.trigger.recurrence, { freq: 'WEEKLY', byDay: ['MO', 'WE'], interval: 1 });
     });
 
+    it('uses the recurring pattern only for values that are missing in the rule data', () => {
+        const convert = (recurringPattern: string, rRuleData: any): any =>
+            (alexa.convertNotificationToV2({ ...ALARM, recurringPattern, rRuleData } as any) as any).trigger.recurrence;
+        const byDay = ['MO', 'TU', 'WE', 'TH', 'FR'];
+        // every second week
+        assert.deepEqual(convert('XXXX-WD', { frequency: null, byWeekDays: byDay, intervals: [2] }), {
+            freq: 'WEEKLY',
+            byDay,
+            interval: 2,
+        });
+        assert.deepEqual(convert('XXXX-WE', { byWeekDays: ['MO'] }), { freq: 'WEEKLY', byDay: ['MO'], interval: 1 });
+        assert.deepEqual(convert('XXXX-WD', { intervals: [2] }), { freq: 'WEEKLY', byDay, interval: 2 });
+        assert.deepEqual(convert('XXXX-WD', { frequency: 'WEEKLY' }), { freq: 'WEEKLY', byDay, interval: 1 });
+        assert.deepEqual(convert('XXXX-WD', { frequency: 'DAILY' }), { freq: 'DAILY', interval: 1 });
+    });
+
     it('converts all recurring patterns', () => {
         const convert = (recurringPattern: string | null): any =>
             (alexa.convertNotificationToV2({ ...ALARM, recurringPattern } as any) as any).trigger.recurrence;

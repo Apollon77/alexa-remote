@@ -46,7 +46,7 @@
   },
   "scripts": {
     "prepare": "npm run build",
-    "build": "node scripts/prepare-build.mjs && tsc -p tsconfig.json && tsc -p tsconfig.esm.json",
+    "build": "node scripts/prepare-build.mjs && tsc -p tsconfig.json && tsc -p tsconfig.cjs.json",
     "lint": "eslint src",
     "test": "npm run build && npm run test:unit",
     "test:unit": "tsc -p test/tsconfig.json && npm run test:esm && npm run test:cjs",
@@ -68,6 +68,7 @@
     "build/",
     "LICENSE"
   ],
+  "type": "module",
   "main": "build/cjs/index.cjs",
   "types": "build/cjs/index.d.cts",
   "exports": {

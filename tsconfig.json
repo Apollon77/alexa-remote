@@ -1,15 +1,22 @@
 {
     "extends": "@tsconfig/node22/tsconfig.json",
     "compilerOptions": {
-        "module": "node20",
-        "moduleResolution": "node16",
+        "module": "nodenext",
+        "moduleResolution": "nodenext",
         "paths": { "alexa-cookie2": ["./src/alexa-cookie2.d.ts"] },
         "rootDir": "./src",
-        "outDir": "./build/cjs",
+        "outDir": "./build/esm",
         "declaration": true,
         "sourceMap": true,
         "inlineSources": true,
+        "strict": true,
+        "isolatedModules": true,
+        "noFallthroughCasesInSwitch": true,
+        "noImplicitOverride": true,
+        "noImplicitReturns": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
         "forceConsistentCasingInFileNames": true
     },
-    "include": ["src/**/*.ts", "src/**/*.cts"]
+    "include": ["src/**/*.ts"]
 }

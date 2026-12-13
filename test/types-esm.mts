@@ -18,3 +18,9 @@ declare const serialOrString: Serial | string;
 declare const serialOrNull: Serial | null;
 const results: (Serial | null | undefined)[] = [alexa.find(serialOrString), alexa.find(serialOrNull)];
 void results;
+
+alexa.getDevicePreferences('Kitchen', (_err, preferences) => void preferences!.timeZoneId);
+alexa.getDevicePreferences((_err, res) => void res!.devicePreferences[0].timeZoneId);
+alexa.getDevicePreferences(null, (_err, res) => void res!.devicePreferences[0].timeZoneId);
+// @ts-expect-error the value can be null
+alexa.serialNumbers.S1.macAddress.toUpperCase();

@@ -40,39 +40,36 @@ Thank you for that work.
 
 ## Changelog:
 ### __WORK IN PROGRESS__
-* (GermanBluefox, @Apollon77) Migrate the code to TypeScript. `require('alexa-remote2')` still returns the class
-* (@Apollon77) Ship the package as CommonJS and as ES module, each with type definitions. `import AlexaRemote from 'alexa-remote2'` and `import { AlexaRemote } from 'alexa-remote2'` load the ES module. `require()` and `import` load separate copies of the class, so `instanceof` does not work between them
-* (@Apollon77) Load `alexa-cookie2` together with the package. Before, it was loaded when it was needed for the first time
+This version is a migration to TypeScript and is intended to be highly compatible with 8.2.1. All existing methods and events are still available, and `require('alexa-remote2')` still returns the class. JavaScript applications that do not use one of the points marked as BREAKING should work without changes.
+
 * (@Apollon77) BREAKING: Node.js 22.19 or newer is required
-* (@Apollon77) BREAKING for deep imports: Files like `alexa-remote2/alexa-remote.js` or `alexa-remote2/alexa-http2push.js` can not be loaded anymore, use `require('alexa-remote2')`
+* (@Apollon77) BREAKING: Files of the package like `alexa-remote2/alexa-remote.js` can not be loaded directly anymore, use `require('alexa-remote2')`
 * (@Apollon77) BREAKING: `updateListItem()` and `deleteListItem()` return an `Error` when mandatory options are missing. Before, the error was an array of strings
-* (@Apollon77) BREAKING for TypeScript: Types are generated from the code and corrected:
-  * In CommonJS use `import AlexaRemote = require('alexa-remote2')`, or the default import with `esModuleInterop`. In ES modules the types are named exports, e.g. `import type { InitOptions } from 'alexa-remote2'`
+* (GermanBluefox, @Apollon77) BREAKING for TypeScript only: The types are generated from the code and corrected, which can cause new compiler errors:
+  * In CommonJS use `import AlexaRemote = require('alexa-remote2')`, or the default import with `esModuleInterop`
   * Parameters of callbacks can be `null` and the callback types are not generic functions anymore
   * `find()`, `createNotificationObject()`, `getAuthenticationDetails()`, `cookie` and `csrf` can be `null`
-  * `deviceTypeFriendlyName` of a device can be `null`
+  * `deviceTypeFriendlyName`, `charging`, `essid`, `language`, `macAddress`, `postalCode`, `registrationId` and `remainingBatteryLevel` of a device can be `null`
   * `friendlyNames` contains device objects, `executeAutomationRoutine()` needs the routine object and `executeSmarthomeDeviceAction()` an object with parameters
   * `sequencetype` is named `sequenceType`. `getAllDoNotDisturbDeviceStatus()` was removed, it never existed in the code
-* (GermanBluefox, @Apollon77) Keep the recurrence of an alarm when its time is changed or when it is switched on
-* (GermanBluefox) Read notifications with a browser user agent, because Amazon can answer the app user agent with "400 ThrottlingException"
-* (GermanBluefox) Renew the access token for the Alexa API and the push connection after 80 % of its lifetime. When Amazon rejects the token of the push connection (403), request a new token instead of using the cached one. Parallel requests share one token request. When the renewal fails, the current token stays in use until it expires, and the renewal is repeated after one minute at the earliest
+* (GermanBluefox, @Apollon77) Migrate the code to TypeScript and add types for the responses of the Amazon APIs, the push messages and the events
+* (@Apollon77) Ship the package as CommonJS and as ES module (`import AlexaRemote from 'alexa-remote2'`). `require()` and `import` load separate copies of the class, so `instanceof` does not work between them
+* (@Apollon77) Load `alexa-cookie2` together with the package. Before, it was loaded when it was needed for the first time
 * (GermanBluefox) Add event `ws-dnd-state-change` for "do not disturb" changes. They are not reported as `ws-unknown-command` anymore
-* (GermanBluefox) Add `deviceSerialNumber` and `deviceType` to `ws-now-playing-updated` when the device is known from the audio player state, otherwise they are `null`
+* (GermanBluefox) Add `deviceSerialNumber` and `deviceType` to `ws-now-playing-updated`. They are `null` when the device is not known from the audio player state
 * (GermanBluefox) Add `device.reboot()` to the device objects
-* (GermanBluefox) Return `totalActiveItemsCount` again in `getLists()` and `getList()`
-* (GermanBluefox) Add types for the responses of the Amazon APIs, the push messages and the events
-* (GermanBluefox) Add `getAuthenticationDetails()` again for compatibility. It always returns `null`, because Amazon removed the API
-* (GermanBluefox) Call the callback of `sendMultiSequenceCommand`, `deleteConversation` and `deleteListItem` also when optional parameters before it are omitted
-* (GermanBluefox) Return an error when `setReminder()`, `executeAutomationRoutine()` or `sendMultiSequenceCommand()` is called with an unknown device. Before, they crashed, returned an unclear error or did not call the callback
 * (GermanBluefox) Add `isApiBearerTokenValid()` and the parameter `force` for `updateApiBearerToken()`
-* (GermanBluefox) Handle empty answers in `getLists()`, `getListItems()`, `getList()`, `getSmarthomeDevices()` and `getSmarthomeDevicesV2()` instead of crashing
-* (GermanBluefox) Allow to omit the options of `getListItems()` and `getCustomerHistoryRecords()`, and the callback of `getContacts()` and `getConversations()`. Before, this crashed
-* (GermanBluefox) Return `undefined` instead of `null` as result of the V2 list methods when a request fails. The error is unchanged
-* (GermanBluefox) Return `false` instead of `undefined` in `isWsMqttConnected()` when no push connection exists
-* (@Apollon77) Do not change the given notification object in `setNotification()`
+* (GermanBluefox) Add `getAuthenticationDetails()` again for compatibility. It always returns `null`, because Amazon removed the API
+* (GermanBluefox) Return `totalActiveItemsCount` again in `getLists()` and `getList()`
+* (GermanBluefox, @Apollon77) Keep the recurrence of an alarm when its time is changed or when it is switched on, and do not change the given notification object in `setNotification()`
+* (GermanBluefox) Read notifications with a browser user agent, because Amazon can answer the app user agent with "400 ThrottlingException"
+* (GermanBluefox, @Apollon77) Renew the access token for the Alexa API and the push connection after 80 % of its lifetime and share one token request between parallel calls. When the renewal fails, the current token stays in use until it expires. When Amazon rejects the token of the push connection (403), a new token is requested
+* (GermanBluefox, @Apollon77) Return an error or an empty result instead of crashing when `getSkills()` fails, when Amazon sends an empty answer for lists or smart home devices, or when `setReminder()`, `executeAutomationRoutine()` or `sendMultiSequenceCommand()` is called with an unknown device
+* (GermanBluefox, @Apollon77) Handle omitted optional parameters: options of `getListItems()` and `getCustomerHistoryRecords()`, callback of `getContacts()` and `getConversations()`, and parameters before the callback of `sendMultiSequenceCommand()`, `deleteConversation()` and `deleteListItem()`
 * (@Apollon77) Use the documented default values also when no callback is given, e.g. in `setTunein()`, `getCards()`, `getPlayerQueue()`, `getRoutineSkillCatalog()`, `setAuxControllerPortDirection()` and `executeSmarthomeDeviceAction()`. Before, `undefined` was sent
-* (@Apollon77) Return an error instead of crashing when `getSkills()` fails, and allow a cookie string for `init()` on a new instance
+* (@Apollon77) Allow a cookie string for `init()` on a new instance
 * (@Apollon77) Stop the pending voice history query on `stop()`
+* (GermanBluefox) Return `undefined` instead of `null` as result of the V2 list methods when a request fails, and `false` instead of `undefined` in `isWsMqttConnected()` when no push connection exists
 
 ### 8.2.1 (2026-12-12)
 * (@Apollon77) Retry the push connection when no access token is available. Before, a failed token request on the first connection left the push connection off without an event
