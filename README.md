@@ -39,7 +39,7 @@ Partly based on [Amazon Alexa Remote Control](http://blog.loetzimmer.de/2017/10/
 Thank you for that work.
 
 ## Changelog:
-### __WORK IN PROGRESS__
+### 9.0.0 (2026-12-13)
 This version is a migration to TypeScript and is intended to be highly compatible with 8.2.1. All existing methods and events are still available, and `require('alexa-remote2')` still returns the class. JavaScript applications that do not use one of the points marked as BREAKING should work without changes.
 
 * (@Apollon77) BREAKING: Node.js 22.19 or newer is required
