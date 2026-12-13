@@ -1,6 +1,6 @@
 {
   "name": "alexa-remote2",
-  "version": "8.1.1",
+  "version": "8.2.1",
   "description": "Remote Control for amazon echo devices",
   "author": {
     "name": "Apollon77",
@@ -29,9 +29,10 @@
     "layla.amazon.de"
   ],
   "dependencies": {
-    "alexa-cookie2": "^5.0.6",
+    "alexa-cookie2": "^5.0.7",
     "extend": "^3.0.2",
-    "ws": "^8.22.0"
+    "uuid": "^11.1.1",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@alcalzone/release-script": "^5.2.1",
@@ -44,6 +45,7 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
+    "prepare": "npm run build",
     "build": "tsc -p tsconfig.json",
     "lint": "eslint src",
     "test": "npm run build && npm run test:unit",

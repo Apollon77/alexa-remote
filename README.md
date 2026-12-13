@@ -40,20 +40,57 @@ Thank you for that work.
 
 ## Changelog:
 ### __WORK IN PROGRESS__
-* (GermanBluefox) Migrated the code to TypeScript; the package now ships the compiled code and type definitions from `build/`
-* (GermanBluefox) Node.js 22.19 or newer is required
-* (GermanBluefox) Replaced the `uuid` dependency with `crypto.randomUUID()`
-* (GermanBluefox) Fixed: changing the time of an alarm or switching it on no longer removes its recurrence (ioBroker.alexa2#1006)
-* (GermanBluefox) Fixed: HTTP/2 push messages that are split across several data chunks (or several messages in one chunk) are processed correctly now (#311); unparsable push messages are reported as `ws-unknown-message`
-* (GermanBluefox) Fixed: requests to the notifications API use a browser user agent, because Amazon answers requests with the app user agent with "400 ThrottlingException"
-* (GermanBluefox) Added event `ws-dnd-state-change` for "do not disturb" changes
-* (GermanBluefox) Added `rebootDevice()` (and `device.reboot()`) to restart a device
-* (GermanBluefox) The `ws-now-playing-updated` event contains the device now (`deviceSerialNumber`, `deviceType`), determined via the audio player state
-* (GermanBluefox) Fixed: `getLists()` / `getList()` deliver `totalActiveItemsCount` again (the V2 API delivers it in `aggregatedAttributes`)
-* (GermanBluefox) Added types for the responses of the Amazon APIs, the push messages and the events (`AlexaRemote.DevicesResponse`, `AlexaRemote.ListV2`, ...), derived from recorded responses
-* (GermanBluefox) The access token for the Alexa API and the push connection is renewed after 80 % of its lifetime; if Amazon refuses the token of the push connection (403), a new token is requested instead of reusing the cached one
-* (GermanBluefox) `getAuthenticationDetails()` is available again for compatibility, but always returns null (Amazon removed the API)
-* (GermanBluefox) Fixed edge cases: `sendMultiSequenceCommand` and `deleteConversation` with callback in an earlier parameter, `setReminder` with an unknown device, `httpsGetAuthApi` without endpoints
+* (GermanBluefox, @Apollon77) Migrate the code to TypeScript. The package contains the compiled code and the type definitions in `build/`, `require('alexa-remote2')` still returns the class
+* (@Apollon77) BREAKING: Node.js 22.19 or newer is required
+* (@Apollon77) BREAKING for deep imports: Files like `alexa-remote2/alexa-remote.js` do not exist anymore, use `require('alexa-remote2')`
+* (@Apollon77) BREAKING: `updateListItem()` and `deleteListItem()` return an `Error` when mandatory options are missing. Before, the error was an array of strings
+* (@Apollon77) BREAKING for TypeScript: Types are generated from the code and corrected:
+  * Use `import AlexaRemote = require('alexa-remote2')`, or the default import with `esModuleInterop`
+  * Parameters of callbacks can be `null` and the callback types are not generic functions anymore
+  * `find()`, `createNotificationObject()`, `getAuthenticationDetails()`, `cookie` and `csrf` can be `null`
+  * `friendlyNames` contains device objects, `executeAutomationRoutine()` needs the routine object and `executeSmarthomeDeviceAction()` an object with parameters
+  * `sequencetype` is named `sequenceType`. `getAllDoNotDisturbDeviceStatus()` was removed, it never existed in the code
+* (GermanBluefox, @Apollon77) Keep the recurrence of an alarm when its time is changed or when it is switched on
+* (GermanBluefox) Read notifications with a browser user agent, because Amazon can answer the app user agent with "400 ThrottlingException"
+* (GermanBluefox) Renew the access token for the Alexa API and the push connection after 80 % of its lifetime. When Amazon rejects the token of the push connection (403), request a new token instead of using the cached one. Parallel requests share one token request
+* (GermanBluefox) Add event `ws-dnd-state-change` for "do not disturb" changes. They are not reported as `ws-unknown-command` anymore
+* (GermanBluefox) Add `deviceSerialNumber` and `deviceType` to `ws-now-playing-updated` when the device is known from the audio player state, otherwise they are `null`
+* (GermanBluefox) Add `device.reboot()` to the device objects
+* (GermanBluefox) Return `totalActiveItemsCount` again in `getLists()` and `getList()`
+* (GermanBluefox) Add types for the responses of the Amazon APIs, the push messages and the events
+* (GermanBluefox) Add `getAuthenticationDetails()` again for compatibility. It always returns `null`, because Amazon removed the API
+* (GermanBluefox) Call the callback of `sendMultiSequenceCommand`, `deleteConversation` and `deleteListItem` also when optional parameters before it are omitted
+* (GermanBluefox) Return an error when `setReminder` is called with an unknown device
+* (@Apollon77) Do not change the given notification object in `setNotification()`
+* (@Apollon77) Use the documented default values also when no callback is given, e.g. in `setTunein()`, `getPlayerQueue()` and `executeSmarthomeDeviceAction()`. Before, `undefined` was sent
+* (@Apollon77) Return an error instead of crashing when `getSkills()` fails, and allow a cookie string for `init()` on a new instance
+* (@Apollon77) Stop the pending voice history query on `stop()`
+
+### 8.2.1 (2026-12-12)
+* (@Apollon77) Retry the push connection when no access token is available. Before, a failed token request on the first connection left the push connection off without an event
+* (@Apollon77) Detect a lost push connection when Amazon does not answer a ping, and reconnect. Before, no `ws-disconnect` was emitted, the connection was not restored and no updates were received
+* (@Apollon77) Close the push connection on `stop()` and before a new push connection is initialized. Before, the connection and its ping timer stayed active
+
+### 8.2.0 (2026-12-12)
+* (@Apollon77) Prevent that a request is sent again after each timed cookie refresh when the cookie had expired before this request
+* (@Apollon77) Prevent that a request is sent after a login when it was already reported as failed
+* (@Apollon77) Continue with the existing cookie when a cookie refresh fails and the cookie is still valid. The login starts when Amazon returns no access token or the cookie is invalid
+* (@Apollon77) Return an error and keep the cookie when the network also fails during the authentication check after a failed cookie refresh
+* (@Apollon77) Prevent mixed cookie and CSRF data when one instance runs several cookie refreshes at the same time
+* (@Apollon77) Stop waiting for a cookie refresh after 60 seconds and continue with the existing cookie when it is still valid
+* (@Apollon77) Fix forced login and push connection crash when `cookie` is provided as string together with `formerRegistrationData`
+* (@Apollon77) Start the login when the cookie is still invalid after a refresh, or when no registration data exists for a refresh, also when `macDms` is missing. Before, the initialization was repeated endlessly
+* (@Apollon77) Return an error when a login provides no `macDms`, or when Amazon returns no access token for the push connection. Before, the requests were repeated endlessly
+* (@Apollon77) Use the `macDms` of a new login instead of keeping the previous one
+* (@Apollon77) Detect an invalid cookie on later initializations after a login with the same instance
+* (@Apollon77) Return an error instead of crashing when an API request needs the Alexa API endpoint and the endpoint is not known
+* (@Apollon77) Update dependencies
+* (dmunozfer) Fix version parameter for lists
+* (dmunozfer) Adding, updating and deleting shopping list items returns an error with `statusCode` and `retryAfter` for every HTTP error and is no longer repeated automatically
+* (GermanBluefox, @Apollon77) Process push messages that are split into several data chunks, and several messages in one chunk. Before, larger messages like player state and media events were lost
+* (GermanBluefox, @Apollon77) Report push messages that can not be parsed as `ws-unknown-message`
+* (@Apollon77) Start the ping timer of the push connection only once. Before, each received message boundary started another timer
+* (Voodoo2man) Add `rebootDevice` to restart devices that support it
 
 ### 8.1.1 (2026-08-15)
 * (GiacomoCa) Alexa-Cookie fixes for 2FA and redirects during Logins

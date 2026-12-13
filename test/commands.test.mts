@@ -221,7 +221,13 @@ describe('player and device commands', () => {
         assert.deepEqual(JSON.parse(add.data), { items: [{ itemType: 'KEYWORD', itemName: 'Milk' }] });
 
         const { err } = await call(cb => alexa.updateListItem('L1', 'I1', {}, cb));
-        assert.equal(err.length, 2);
+        assert.ok(err instanceof Error);
+        assert.equal(
+            err.message,
+            'Providing the current version via options is mandatory! Providing a new value (description) via options is mandatory!',
+        );
+        const { err: nullErr } = await call(cb => alexa.updateListItem('L1', 'I1', null as any, cb));
+        assert.ok(nullErr instanceof Error);
 
         await call(cb =>
             alexa.updateListItem('L1', 'I1', { version: 3, value: 'Bread', completed: true, note: 'x' }, cb),
@@ -240,7 +246,8 @@ describe('player and device commands', () => {
 
         // the version is mandatory for delete, also with the old signature
         const { err: deleteErr } = await call(cb => (alexa as any).deleteListItem('L1', 'I1', cb));
-        assert.equal(deleteErr.length, 1);
+        assert.ok(deleteErr instanceof Error);
+        assert.equal(deleteErr.message, 'Providing the current version via options is mandatory!');
         await call(cb => alexa.deleteListItem('L1', 'I1', { version: 4 }, cb));
         const del = fake.last(/lists\/L1\/items\/I1/)!;
         assert.equal(del.method, 'DELETE');
@@ -257,11 +264,46 @@ describe('player and device commands', () => {
         assert.deepEqual(JSON.parse(req.data), { deviceSerialNumber: 'S1', deviceType: 'T1' });
         assert.equal(req.headers.authorization, 'Bearer ACCESS');
         assert.equal(req.headers.csrf, 'CSRF123');
+        assert.equal(req.headers['user-agent'], 'AmazonWebView/AmazonAlexa/2.2.556530.0/iOS/16.6/iPhone');
         // also available at the device object
         assert.equal(typeof alexa.serialNumbers.S1.reboot, 'function');
 
         const { err: unknown } = await call(cb => alexa.rebootDevice('unknown', cb));
         assert.equal(unknown.message, 'Unknown Device or Serial number');
+        const { err: unsupported } = await call(cb => alexa.rebootDevice('S2', cb));
+        assert.equal(unsupported.message, 'Device does not support reboot');
+    });
+
+    it('uses the documented defaults without a callback', () => {
+        alexa.getPlayerQueue('S1');
+        assert.match(fake.last(/\/api\/np\/queue/)!.path, /&size=50&/);
+        alexa.getCards();
+        assert.match(fake.last(/\/api\/cards/)!.path, /limit=10&beforeCreationTime=\d+000&/);
+        alexa.setAuxControllerPortDirection('S1', 'INPUT');
+        assert.match(fake.last(/\/ports\//)!.path, /\/ports\/aux0/);
+        alexa.getRoutineSkillCatalog();
+        assert.match(fake.requests.at(-1)!.path, /\/Root$/);
+        assert.match(fake.requests.at(-1)!.data, /:100[,}]/);
+        alexa.executeSmarthomeDeviceAction('E1', { action: 'turnOn' });
+        assert.match(fake.requests.at(-1)!.data, /"entityType":"APPLIANCE"/);
+        alexa.querySmarthomeDevices('E1');
+        assert.match(fake.requests.at(-1)!.data, /"entityType":"APPLIANCE"/);
+        alexa.setTunein('S1', 's1');
+        const token = JSON.parse(fake.requests.at(-1)!.data).contentToken.replace('music:', '');
+        const decode = (text: string): string => Buffer.from(text, 'base64').toString();
+        assert.match(decode(decode(token)), /music\/tuneIn\/stationId/);
+    });
+
+    it('returns an error when the skills can not be read', async () => {
+        fake.on(/your-skills-page/, { status: 500 });
+        assert.equal((await call(cb => alexa.getSkills(cb))).err.message, 'no body');
+        fake.on(/your-skills-page/, { body: [{ block: 'data', contents: [] }] });
+        assert.equal((await call(cb => alexa.getSkills(cb))).err.message, 'Invalid response from server');
+    });
+
+    it('encodes the list and item ids', async () => {
+        await call(cb => alexa.updateListItem('L 1', 'I/1', { version: 4, value: 'Milk' }, cb));
+        assert.match(fake.last(/items\/I%2F1/)!.path, /\/lists\/L%201\/items\/I%2F1\?version=4$/);
     });
 
     it('deletes conversations, also with the callback as second parameter', async () => {
@@ -271,12 +313,12 @@ describe('player and device commands', () => {
         assert.equal(req.path, '/users/COMMS1/conversations/CONV1?lastMessageId=1');
     });
 
-    it('sends text messages with random message ids', async () => {
+    it('sends text messages with unique message ids', async () => {
         await call(cb => alexa.sendTextMessage('CONV1', 'Hi', cb));
         const [message] = JSON.parse(fake.last(/conversations\/CONV1\/messages/)!.data);
         assert.equal(message.payload.text, 'Hi');
         assert.equal(message.sender, 'COMMS1');
-        assert.match(message.clientMessageId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+        assert.match(message.clientMessageId, /^[0-9a-f]{8}-[0-9a-f]{4}-1[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     });
 });
 

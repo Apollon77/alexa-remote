@@ -203,6 +203,15 @@ describe('sendSequenceCommand()', () => {
         assert.equal(err.message, 'Unknown Device or Serial number');
     });
 
+    it('returns an error for unknown devices with the callback in each position', async () => {
+        const { err: asValue } = await call(cb => alexa.sendSequenceCommand('unknown', 'weather', cb));
+        assert.equal(asValue.message, 'Unknown Device or Serial number');
+        const { err: multi } = await call(cb =>
+            alexa.sendMultiSequenceCommand('unknown', [{ command: 'weather', value: null }], 'SerialNode', null, cb),
+        );
+        assert.equal(multi.message, 'Unknown Device or Serial number');
+    });
+
     it('allows "...All" commands without device', async () => {
         const { err } = await call(cb => alexa.sendSequenceCommand([], 'deviceStopAll', null, cb));
         assert.ifError(err);

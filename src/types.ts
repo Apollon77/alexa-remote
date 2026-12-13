@@ -61,15 +61,15 @@ export type AlexaRemoteOptions = Partial<{
     apiUserAgentPostfix: string;
     /** Name of the app device that is registered at Amazon */
     deviceAppName: string;
-    /** Accept-Language header used for the login */
+    /** Accept-Language header for the login and the API requests (requests default to de-DE) */
     acceptLanguage: string;
-    /** Amazon page used for the login, defaults to amazon.de */
+    /** Amazon page for the login and the API requests, defaults to amazon.de */
     amazonPage: string;
     /** @deprecated */
     useWsMqtt: boolean;
     /** Open the push connection to receive events */
     usePushConnection: boolean;
-    /** Connection type for the legacy WebSocket push connection (1 or 2) */
+    /** @deprecated ignored, only the HTTP/2 push connection is used */
     usePushConnectType: number;
     /** Overwrites the host of the push endpoint */
     pushDispatchHost: string;
@@ -89,8 +89,6 @@ export type AlexaRemoteOptions = Partial<{
     csrf: string;
     /** Cookie (set internally) */
     localCookie: string;
-    /** True if the cookie was just generated (set internally) */
-    cookieJustCreated: boolean;
 }> & {
     // Additional options are passed through to alexa-cookie2
     [key: string]: any;
@@ -150,6 +148,23 @@ export type CallbackWithError = (err?: Error | null) => void;
 
 /** Node.js style callback with error and result */
 export type CallbackWithErrorAndBody<T = any> = (err?: Error | null, body?: T | null) => void;
+
+/** Error of a failed HTTP response */
+export interface HttpError extends Error {
+    statusCode?: number;
+    /** Content of the Retry-After header, when present */
+    retryAfter?: string;
+}
+
+/** Callback of requests that report every HTTP error */
+export type CallbackWithHttpErrorAndBody<T = any> = (err?: HttpError | null, body?: T | null) => void;
+
+/** Callback of refreshCookie(); `loginRequired` is true when Amazon returned no access token or registration data is missing */
+export type RefreshCookieCallback = (
+    err?: Error | null,
+    res?: FormerRegistrationData | null,
+    loginRequired?: boolean,
+) => void;
 
 /** Callback of the authentication check */
 export type AuthenticationCallback = (authenticated: boolean | null, err?: Error | null) => void;
@@ -404,6 +419,7 @@ export type SequenceNodeDetails = {
     command: SequenceNodeCommand;
     value: SequenceValue;
     device?: SerialOrNameOrArray;
+    nodes?: undefined;
 };
 
 /** Command or nested list of commands for sendMultiSequenceCommand() */
@@ -450,6 +466,8 @@ export type HttpsGetFlags = {
     timeout?: number;
     cleanHeader?: boolean;
     isRetry?: boolean;
+    /** Report every status other than 2xx as HttpError and do not repeat the request */
+    failOnHttpError?: boolean;
     /** Return the raw response body instead of parsing it as JSON */
     handleAsText?: boolean;
 };
@@ -462,7 +480,7 @@ export interface AlexaCookie {
         options: AlexaRemoteOptions,
         callback: CallbackWithErrorAndBody,
     ): void;
-    refreshAlexaCookie(options: AlexaRemoteOptions, callback: CallbackWithErrorAndBody): void;
+    refreshAlexaCookie(options: AlexaRemoteOptions, callback: CallbackWithErrorAndBody<FormerRegistrationData>): void;
     getDeviceAppName(): string;
     stopProxyServer(callback?: CallbackWithError): void;
 }

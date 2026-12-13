@@ -781,8 +781,8 @@ export interface NotificationChangeEvent {
 /** Data of the `ws-dnd-state-change` event */
 export interface DndStateChangeEvent {
     destinationUserId: string;
-    deviceSerialNumber: string;
-    deviceType: string;
+    deviceSerialNumber?: string;
+    deviceType?: string;
     enabled: boolean;
 }
 

@@ -112,6 +112,46 @@ describe('push events', () => {
         );
     });
 
+    it('uses only recent player states for a new playback session and then keeps the device', () => {
+        const events = record('ws-now-playing-updated');
+        const nowPlaying = (): void =>
+            push('NotifyNowPlayingUpdated', {
+                update: { taskSessionId: 'SESSION-X', update: { nowPlayingData: { mediaId: 'track:X' } } },
+            });
+        const state = (deviceType: string, ts: number): any => ({ mediaReferenceId: 'E:track:X', deviceType, ts });
+        // S1 played this track long ago
+        alexa.lastAudioPlayerMedia = { S1: state('T1', Date.now() - 61000) };
+        nowPlaying();
+        alexa.lastAudioPlayerMedia.S2 = state('T2', Date.now() - 10);
+        nowPlaying();
+        // another device starts the same track
+        alexa.lastAudioPlayerMedia.S1 = state('T1', Date.now());
+        nowPlaying();
+        assert.deepEqual(
+            events.map(e => e.deviceSerialNumber),
+            [null, 'S2', 'S2'],
+        );
+    });
+
+    it('connects, forwards the connection events and replaces an old connection', () => {
+        alexa.initPushConnection();
+        const first = alexa.alexahttp2Push!;
+        const log = new Array<any[]>();
+        for (const name of ['ws-connect', 'ws-disconnect', 'ws-error']) {
+            alexa.on(name, (...args) => log.push([name, ...args]));
+        }
+        first.emit('connect');
+        first.emit('disconnect', true, 'x');
+        first.emit('error', 'e');
+        assert.deepEqual(log, [['ws-connect'], ['ws-disconnect', true, 'x'], ['ws-error', 'e']]);
+        alexa.initPushConnection();
+        assert.equal(first.stop, true);
+        assert.equal(first.listenerCount('connect'), 0);
+        assert.notEqual(alexa.alexahttp2Push, first);
+        alexa.stop();
+        assert.equal(alexa.alexahttp2Push!.stop, true);
+    });
+
     it('detects activities from volume and equalizer changes shortly after each other', () => {
         const simulated: string[] = [];
         alexa.simulateActivity = (serial: string): number => simulated.push(serial);

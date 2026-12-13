@@ -26,23 +26,23 @@ alexa.init({
         proxyPort: 3001,         // optional: use this port for the proxy
         proxyLogLevel: 'info',
         bluetooth: true,
+        notifications: true, // optional: load alarms, reminders and timers of the devices on start
         logger: console.log, // optional
 
         // The following options are optional. Try without them first and just use really needed ones!!
 
-        alexaServiceHost: 'layla.amazon.de', // optional, e.g. "pitangui.amazon.com" for amazon.com, default is "layla.amazon.de"
+        alexaServiceHost: 'layla.amazon.de', // optional, e.g. "pitangui.amazon.com" for amazon.com, default is "alexa.<amazonPage>"
 //        userAgent: '...', // optional, override used user-Agent for all Requests and Cookie determination
 //        acceptLanguage: '...', // optional, override Accept-Language-Header for cookie determination
 //        amazonPage: '...', // optional, override Amazon-Login-Page for cookie determination and referer for requests
-        useWsMqtt: true, // optional, true to use the Websocket/MQTT direct push connection
+        usePushConnection: true, // optional, true to receive events with the HTTP/2 push connection
 //        pushDispatchHost: '...', // optional, override push endpoint host
-        cookieRefreshInterval: 7*24*60*1000, // optional, cookie refresh intervall, set to 0 to disable refresh
+        cookieRefreshInterval: 7*24*60*60*1000, // optional, cookie refresh intervall, set to 0 to disable refresh
         deviceAppName: '...', // optional: name of the device app name which will be registered with Amazon, leave empty to use a default one
-        apiUserAgentPostFix: '...', // optional: postfix to add to api useragent, leave empty to use a default one
+        apiUserAgentPostfix: '...', // optional: postfix to add to api useragent, leave empty to use a default one
         formerDataStorePath: '...', // optional: overwrite path where some of the formerRegistrationData are persisted to optimize against Amazon security measures
         formerRegistrationData: { ... }, // optional/preferred: provide the result object from subsequent proxy usages (cookieData) here and some generated data will be reused for next proxy call too
         macDms: { ... }, // required in version 4.0 to use old Push connection! Is returned in cookieData.macDms, No longer needed since HTTP2-Push connection
-        usePushConnectType: 3, // define which push connect type is used to initialize the push connection (type 1 and 2 or outdated, defaults to 3
         autoQueryActivityOnTrigger: false, // optional: if true, alexa will query the activity on each - use with care and only if needed!
     },
     function (err) {

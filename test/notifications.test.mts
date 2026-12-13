@@ -133,7 +133,7 @@ describe('notifications', () => {
         assert.equal(JSON.parse(req.data).trigger.scheduledTime, '2024-05-10T13:45:00');
     });
 
-    it('keeps the recurrence of the rule data when changing the alarm time (#1006)', async () => {
+    it('keeps the recurrence of the rule data when changing the alarm time', async () => {
         const alarm = {
             ...ALARM,
             recurringPattern: 'XXXX-WD',
@@ -151,6 +151,23 @@ describe('notifications', () => {
         await call(cb => alexa.changeNotification({ ...ALARM, recurringPattern: 'XXXX-WE' } as any, true, cb));
         const trigger = JSON.parse(fake.last(/\/v1\/alerts\/alarms\/idx1\/activate/)!.data).trigger;
         assert.deepEqual(trigger.recurrence, { freq: 'WEEKLY', byDay: ['SA', 'SU'], interval: 1 });
+    });
+
+    it('does not change the given object in setNotification()', async () => {
+        const alarm = { ...ALARM, rRuleData: { frequency: null, recurrenceRules: ['x'] } };
+        const before = structuredClone(alarm);
+        await call(cb => alexa.setNotification(alarm as any, cb));
+        assert.equal(JSON.parse(fake.last(/\/api\/notifications\//)!.data).rRuleData.frequency, 'WEEKLY');
+        assert.deepEqual(alarm, before);
+        // so a later time change does not turn a single alarm into a weekly one
+        const v2: any = alexa.parseValue4Notification(alarm as any, '13:45');
+        assert.equal(v2.trigger.recurrence, undefined);
+    });
+
+    it('keeps the week days when the rule has no frequency', () => {
+        const rRuleData = { frequency: null, byWeekDays: ['MO', 'WE'] };
+        const v2: any = alexa.convertNotificationToV2({ ...ALARM, recurringPattern: null, rRuleData } as any);
+        assert.deepEqual(v2.trigger.recurrence, { freq: 'WEEKLY', byDay: ['MO', 'WE'], interval: 1 });
     });
 
     it('converts all recurring patterns', () => {

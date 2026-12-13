@@ -523,7 +523,7 @@ export default class AlexaWsMqtt extends EventEmitter {
      * @returns UUID
      */
     generateUUID(): string {
-        const a: string[] = [];
+        const a = new Array<string>();
         for (let b = 0; 36 > b; b++) {
             const c = 'rrrrrrrr-rrrr-4rrr-srrr-rrrrrrrrrrrr'.charAt(b);
             if ('r' === c || 's' === c) {

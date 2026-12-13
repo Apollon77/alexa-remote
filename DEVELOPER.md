@@ -77,7 +77,7 @@ alexa.init(options, err => {
 
 All public types (`AlexaRemoteOptions`, `Serial`, `Notification`, `SequenceNodeCommand`, ...) are available in the `AlexaRemote` namespace.
 
-A complete example with all options is in [`example/example.js`](example/example.js).
+An example with most options is in [`example/example.js`](example/example.js).
 
 ### Cookie handling
 
@@ -87,7 +87,8 @@ Amazon requires a valid cookie for all API calls. The cookie is created with [al
    `init()` reports an error containing the proxy URL (`http://<proxyOwnIp>:<proxyPort>/`).
    Open it in a browser and log in to Amazon. `proxyOwnIp` **must** match the IP or host name you use in the browser.
    Do not use a device with the Alexa app installed for this.
-2. When the login succeeds, the `cookie` event is emitted and the initialization continues.
+2. When the login succeeds, the `cookie` event is emitted and the initialization continues. The callback of `init()` is
+   called a second time with the result.
 3. **Store the data:** persist `alexa.cookieData` (the complete registration data, including `macDms` and the refresh token).
 4. **Next starts:** pass the stored object as `cookie` option. No proxy login is needed anymore.
 
@@ -103,29 +104,29 @@ Every refresh emits the `cookie` event again, so always store the latest `alexa.
 
 ### Options
 
-| Option                         | Type                | Description                                                                                              |
-|--------------------------------|---------------------|----------------------------------------------------------------------------------------------------------|
-| `cookie`                       | `string \| object`  | Cookie string or (preferred) the complete `cookieData` of a former login                                 |
-| `proxyOnly`                    | `boolean`           | Only use the login proxy to get a cookie (the e-mail/password login is deprecated)                       |
-| `proxyOwnIp`                   | `string`            | IP or host name used to reach the login proxy (required when the proxy is used)                          |
-| `proxyPort`                    | `number`            | Port of the login proxy                                                                                  |
-| `proxyLogLevel`                | `string`            | Log level of the login proxy                                                                             |
-| `amazonPage`                   | `string`            | Amazon page for the login, e.g. `amazon.com`, `amazon.co.uk` (default `amazon.de`)                       |
-| `alexaServiceHost`             | `string`            | Host of the website API, e.g. `pitangui.amazon.com`. Normally detected automatically                     |
-| `acceptLanguage`               | `string`            | `Accept-Language` header for the login                                                                   |
-| `userAgent`                    | `string`            | User agent for the login                                                                                 |
-| `apiUserAgentPostfix`          | `string`            | Postfix appended to the user agent of API requests                                                       |
-| `deviceAppName`                | `string`            | Name of the app device registered at Amazon                                                              |
-| `formerRegistrationData`       | `object`            | Registration data of a former login, used to refresh the cookie (not needed if `cookie` is `cookieData`) |
-| `formerDataStorePath`          | `string`            | Path where alexa-cookie2 persists some registration data                                                 |
-| `macDms`                       | `object`            | Device registration data for the push connection (contained in `cookieData`)                             |
-| `bluetooth`                    | `boolean`           | Load the bluetooth state of the devices on init                                                          |
-| `notifications`                | `boolean`           | Load the notifications (alarms, reminders, timers) of the devices on init                                |
-| `usePushConnection`            | `boolean`           | Open the push connection to receive events (`useWsMqtt` is the deprecated alias)                         |
-| `pushDispatchHost`             | `string`            | Overrides the host of the push endpoint                                                                  |
-| `cookieRefreshInterval`        | `number`            | Interval in ms for the automatic cookie refresh, `0` disables it (default 4 days)                        |
-| `autoQueryActivityOnTrigger`   | `boolean`           | Query the voice history for triggers without activity data. Use with care!                               |
-| `logger`                       | `function`          | Function used for debug logging, e.g. `console.log`                                                      |
+| Option                       | Type               | Description                                                                                              |
+| ---------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------- |
+| `cookie`                     | `string \| object` | Cookie string or (preferred) the complete `cookieData` of a former login                                 |
+| `proxyOnly`                  | `boolean`          | Only use the login proxy to get a cookie (the e-mail/password login is deprecated)                       |
+| `proxyOwnIp`                 | `string`           | IP or host name used to reach the login proxy (required when the proxy is used)                          |
+| `proxyPort`                  | `number`           | Port of the login proxy                                                                                  |
+| `proxyLogLevel`              | `string`           | Log level of the login proxy                                                                             |
+| `amazonPage`                 | `string`           | Amazon page for the login and the API requests, e.g. `amazon.com`, `amazon.co.uk` (default `amazon.de`)  |
+| `alexaServiceHost`           | `string`           | Host of the website API, e.g. `pitangui.amazon.com`. Used until the host of the account is detected      |
+| `acceptLanguage`             | `string`           | `Accept-Language` header for the login and the API requests (requests default to `de-DE`)                |
+| `userAgent`                  | `string`           | User agent for the login                                                                                 |
+| `apiUserAgentPostfix`        | `string`           | Postfix appended to the user agent of API requests (not used to read notifications)                      |
+| `deviceAppName`              | `string`           | Name of the app device registered at Amazon                                                              |
+| `formerRegistrationData`     | `object`           | Registration data of a former login, used to refresh the cookie (not needed if `cookie` is `cookieData`) |
+| `formerDataStorePath`        | `string`           | Path where alexa-cookie2 persists some registration data                                                 |
+| `macDms`                     | `object`           | Device registration data for the push connection (contained in `cookieData`)                             |
+| `bluetooth`                  | `boolean`          | Load the bluetooth state of the devices on init                                                          |
+| `notifications`              | `boolean`          | Load the notifications (alarms, reminders, timers) of the devices on init                                |
+| `usePushConnection`          | `boolean`          | Open the push connection to receive events (`useWsMqtt` is the deprecated alias)                         |
+| `pushDispatchHost`           | `string`           | Overrides the host of the push endpoint                                                                  |
+| `cookieRefreshInterval`      | `number`           | Interval in ms for the automatic cookie refresh, `0` disables it (default 4 days)                        |
+| `autoQueryActivityOnTrigger` | `boolean`          | Query the voice history for triggers without activity data. Use with care!                               |
+| `logger`                     | `function`         | Function used for debug logging, e.g. `console.log`                                                      |
 
 Additional options are passed through to alexa-cookie2.
 
@@ -137,7 +138,7 @@ After `init()` the devices are available in several lookup tables:
 - `alexa.names` – by account name (also lower case and `"name (friendly name)"`)
 - `alexa.friendlyNames` – by device type friendly name
 
-The easiest way to get a device is `alexa.find()`. It accepts a serial number, a name (case-insensitive) or a device
+The easiest way to get a device is `alexa.find()`. It accepts a serial number, a name (case-insensitive), a friendly name or a device
 object, and returns `undefined`/`null` if nothing is found:
 
 ```js
@@ -157,19 +158,17 @@ echo.rename('Kitchen Echo');
 ```
 
 Additional device data loaded on init: `preferences`, `wakeWord`, `bluetoothState` (with `connect(on)` and `unpaire()`
-helpers if `bluetooth` is enabled) and `notifications` (with `set()`, `delete()`, `cancel()` helpers if
+helpers at each entry of `pairedDeviceList` if `bluetooth` is enabled) and `notifications` (with `set()`, `delete()`, `cancel()` helpers if
 `notifications` is enabled).
 
 ### Callbacks
 
 The API is callback based. Callbacks have the signature `(err, body)`; `body` contains the parsed JSON answer from Amazon.
-The callback is optional everywhere. To use promises, wrap the calls:
+The callback is optional, except for `getEndpoints()`, `getAuthApiBearerToken()` and `checkAuthentication()`. To use promises, wrap the calls:
 
 ```js
 const call = (method, ...args) =>
-    new Promise((resolve, reject) =>
-        alexa[method](...args, (err, body) => (err ? reject(err) : resolve(body))),
-    );
+    new Promise((resolve, reject) => alexa[method](...args, (err, body) => (err ? reject(err) : resolve(body))));
 
 const devices = await call('getDevices');
 ```
@@ -207,7 +206,7 @@ Available commands: `weather`, `traffic`, `flashbriefing`, `goodmorning`, `funfa
 `notification`, `announcement`, `ssml`, `fireTVTurnOn`, `fireTVTurnOff`, `fireTVTurnOnOff`, `fireTVPauseVideo`,
 `fireTVResumeVideo`, `fireTVNavigateHome`.
 
-Texts for `speak` and `announcement` are limited to 250 characters.
+Texts for `speak` are limited to 250 characters.
 
 Several commands can be combined into one routine. Nodes run one after another (`SerialNode`, default) or at once
 (`ParallelNode`), and they can be nested:
@@ -325,28 +324,29 @@ send arbitrary authenticated requests to the website API and the Alexa API.
 With `usePushConnection: true` an HTTP/2 push connection to Amazon is opened after `init()`. Changes are emitted as
 events on the `AlexaRemote` instance:
 
-| Event                              | Description                                                          |
-|------------------------------------|----------------------------------------------------------------------|
-| `cookie`                           | A cookie was created or refreshed: `(cookie, csrf, macDms)`          |
-| `ws-connect`                       | Push connection established                                          |
-| `ws-disconnect`                    | Push connection closed: `(retries, reason)`                          |
-| `ws-error`                         | Error of the push connection                                         |
-| `ws-device-activity`               | A voice command was processed (contains the spoken text)             |
-| `ws-volume-change`                 | Volume or mute state changed                                         |
-| `ws-audio-player-state-change`     | Player started/paused/stopped                                        |
-| `ws-media-change`                  | Media (track) changed                                                |
-| `ws-media-progress-change`         | Playback progress changed                                            |
-| `ws-media-queue-change`            | Player queue changed                                                 |
-| `ws-content-focus-change`          | Content focus changed                                                |
-| `ws-equilizer-state-change`        | Equalizer settings changed                                           |
-| `ws-bluetooth-state-change`        | Bluetooth state changed                                              |
-| `ws-device-connection-change`      | A device went online or offline                                      |
-| `ws-notification-change`           | An alarm, reminder or timer changed                                  |
-| `ws-todo-change`                   | A list item changed                                                  |
-| `ws-now-playing-updated`           | Now playing data changed (title, artist, progress, provider, ...)    |
-| `ws-dnd-state-change`              | "Do not disturb" was switched on or off                              |
-| `ws-unknown-command`               | Unknown push command (useful for debugging)                          |
-| `ws-unknown-message`               | Unknown or unparsable push message (useful for debugging)            |
+| Event                          | Description                                                       |
+| ------------------------------ | ----------------------------------------------------------------- |
+| `cookie`                       | A cookie was created or refreshed: `(cookie, csrf, macDms)`       |
+| `ws-connect`                   | Push connection established                                       |
+| `ws-disconnect`                | Push connection closed: `(willRetry, reason)`                     |
+| `ws-error`                     | Error of the push connection                                      |
+| `ws-device-activity`           | A voice command was processed (contains the spoken text)          |
+| `ws-volume-change`             | Volume or mute state changed                                      |
+| `ws-audio-player-state-change` | Player started/paused/stopped                                     |
+| `ws-media-change`              | Media (track) changed                                             |
+| `ws-media-progress-change`     | Playback progress changed                                         |
+| `ws-media-queue-change`        | Player queue changed                                              |
+| `ws-content-focus-change`      | Content focus changed                                             |
+| `ws-equilizer-state-change`    | Equalizer settings changed                                        |
+| `ws-bluetooth-state-change`    | Bluetooth state changed                                           |
+| `ws-device-connection-change`  | A device went online or offline                                   |
+| `ws-notification-change`       | An alarm, reminder or timer changed                               |
+| `ws-todo-change`               | A list item changed                                               |
+| `ws-now-playing-updated`       | Now playing data changed (title, artist, progress, provider, ...) |
+| `ws-dnd-state-change`          | "Do not disturb" was switched on or off                           |
+| `command`                      | Every push command, also unknown ones: `({ command, payload })`   |
+| `ws-unknown-command`           | Unknown push command (useful for debugging)                       |
+| `ws-unknown-message`           | Unknown or unparsable push message (useful for debugging)         |
 
 ```js
 alexa.on('ws-device-activity', activity => {
@@ -355,7 +355,8 @@ alexa.on('ws-device-activity', activity => {
 alexa.on('ws-volume-change', ({ deviceSerialNumber, volume, isMuted }) => {});
 ```
 
-`isPushConnected()` reports the connection state. The connection reconnects automatically.
+`isPushConnected()` reports the connection state. A lost connection is restored automatically. After more than 100 failed
+attempts in a row, `ws-disconnect` is emitted with `false` and the connection stays closed until the next `init()`.
 
 ### Shutdown
 
@@ -363,13 +364,14 @@ alexa.on('ws-volume-change', ({ deviceSerialNumber, volume, isMuted }) => {});
 alexa.stop();
 ```
 
-`stop()` clears the cookie refresh timer, closes the push connection and stops the login proxy so the process can exit.
+`stop()` clears the cookie refresh timer and the pending voice history query and closes the push connection. It does not stop a running login proxy, use
+`stopProxyServer()` for it.
 
 ## Working on the library
 
 ### Requirements
 
-- Node.js 22.19 or newer (the CI uses Node.js 24)
+- Node.js 22.19 or newer (the CI uses Node.js 22.19 and 24)
 - npm
 
 ```bash
@@ -385,7 +387,8 @@ npm test
 src/
   alexa-remote.ts      main class (exported with `export =`, so `require('alexa-remote2')` returns the class)
   alexa-http2push.ts   HTTP/2 push connection
-  alexa-wsmqtt.ts      legacy WebSocket/MQTT push connection
+  alexa-wsmqtt.ts      legacy WebSocket/MQTT push connection, not used by the main class
+  responses.ts         types of the Amazon responses, push messages and events, re-exported in the AlexaRemote namespace
   types.ts             public types, re-exported in the AlexaRemote namespace
 test/
   helpers.mts          FakeAmazon, fixtures and helpers for the tests
@@ -400,13 +403,13 @@ The package publishes only `build/` and `LICENSE` (see `files` in `package.json`
 
 ### npm scripts
 
-| Script               | Description                                                       |
-|----------------------|-------------------------------------------------------------------|
-| `npm run build`      | Compiles `src/` to `build/` (JS, `.d.ts`, source maps)            |
-| `npm run lint`       | Lints `src/` with ESLint and Prettier                             |
-| `npm test`           | Builds and runs the unit tests                                    |
-| `npm run test:unit`  | Type checks and runs the unit tests (needs an existing build)     |
-| `npm run release`    | Creates a release (see [Releasing](#releasing))                   |
+| Script              | Description                                                                                                    |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `npm run build`     | Compiles `src/` to `build/` (JS, `.d.ts`, source maps). Runs also after `npm install` and before `npm publish` |
+| `npm run lint`      | Lints `src/` with ESLint and Prettier                                                                          |
+| `npm test`          | Builds and runs the unit tests                                                                                 |
+| `npm run test:unit` | Type checks and runs the unit tests (needs an existing build)                                                  |
+| `npm run release`   | Creates a release (see [Releasing](#releasing))                                                                |
 
 ### Tests
 
@@ -457,7 +460,7 @@ describe('getPlayerInfo()', () => {
 Helpers:
 
 - `FakeAmazon#on(regexp, response)` – adds a route (later routes win). The response can be an object
-  (`status`, `body`, `encoding`, `timeout`, `error`) or a function receiving the recorded request.
+  (`status`, `headers`, `body`, `encoding`, `timeout`, `error`) or a function receiving the recorded request.
 - `FakeAmazon#find(regexp)` / `FakeAmazon#last(regexp)` – recorded requests matching `host + path`.
 - `createAlexa(options?)` – returns an initialized `AlexaRemote` instance.
 - `initOptions(options?)` – the options used by `createAlexa()`, e.g. for testing `init()` itself.
@@ -478,11 +481,10 @@ Use `mock.timers` from `node:test` for date-dependent code (see `test/notificati
 
 ### Continuous integration
 
-`.github/workflows/test-and-release.yml` runs on every push and pull request:
+`.github/workflows/test-and-release.yml` runs on pushes to branches without a slash in the name, on version tags and on pull requests:
 
-1. **check-and-lint** – installs the dependencies and runs `npm run lint`.
-2. **adapter-tests** – builds the package and runs `npm run test:unit`.
-3. **deploy** – only for tags `v*`: builds, publishes to npm and creates a GitHub release.
+1. **check-and-lint** – runs `npm run lint` and `npm test` with the oldest supported Node.js version and Node.js 24.
+2. **deploy** – only for version tags: publishes to npm and creates a GitHub release. The `prepare` script creates the build.
 
 Add `[skip ci]` to the commit message to skip the workflow.
 

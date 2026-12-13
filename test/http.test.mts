@@ -167,6 +167,45 @@ describe('HTTP requests', () => {
         assert.equal(res, '<html></html>');
     });
 
+    it('reports HTTP errors with status and Retry-After and does not repeat the request with failOnHttpError', async () => {
+        fake.on(/\/api\/busy/, {
+            status: 503,
+            headers: { 'retry-after': '7' },
+            body: { message: 'Too many requests' },
+        });
+        const { err, res } = await call(cb => alexa.httpsGet('/api/busy', cb, { failOnHttpError: true }));
+        assert.equal(err.message, 'Request failed (HTTP 503)');
+        assert.equal(err.statusCode, 503);
+        assert.equal(err.retryAfter, '7');
+        assert.equal(res, null);
+        assert.equal(fake.find(/\/api\/busy/).length, 1);
+    });
+
+    it('does not repeat a throttled 2xx answer with failOnHttpError', async () => {
+        fake.on(/\/api\/limited/, { body: { message: 'Rate exceeded' } });
+        const { err } = await call(cb => alexa.httpsGet('/api/limited', cb, { failOnHttpError: true }));
+        assert.ifError(err);
+        fake.on(/\/api\/text/, { body: 'Rate exceeded' });
+        const { err: noJson } = await call(cb => alexa.httpsGet('/api/text', cb, { failOnHttpError: true }));
+        assert.equal(noJson.message, 'no JSON');
+    });
+
+    it('reports an error of every list change', async () => {
+        fake.on(/\/api\/v2\/lists\/L9\/items/, { status: 429, body: {} });
+        for (const change of [
+            (cb: any) => alexa.addListItem('L9', 'Milk', cb),
+            (cb: any) => alexa.updateListItem('L9', 'I1', { version: 1, value: 'Milk' }, cb),
+            (cb: any) => alexa.deleteListItem('L9', 'I1', { version: 1 }, cb),
+        ]) {
+            assert.equal((await call(change)).err.statusCode, 429);
+        }
+    });
+
+    it('uses the app user agent to change notifications', async () => {
+        await call(cb => alexa.httpsGet('/api/notifications/N1', cb, { method: 'PUT', data: '{}' }));
+        assert.match(fake.last(/\/api\/notifications\/N1/)!.headers['User-Agent'], /PitanguiBridge/);
+    });
+
     it('uses a browser user agent for the notifications API', async () => {
         await call(cb => alexa.getNotifications(cb));
         assert.match(fake.last(/\/api\/notifications/)!.headers['User-Agent'], /^Mozilla\/5\.0 \(iPhone/);
@@ -226,6 +265,31 @@ describe('Alexa API requests (access token)', () => {
         await call(cb => alexa.httpsGetAuthApi('/v1/renew', cb));
         assert.equal(fake.find(/\/auth\/token/).length, tokenCalls + 1);
         assert.equal(alexa.isApiBearerTokenValid(), true);
+    });
+
+    it('continues with the current token when an early renewal fails', async () => {
+        await call(cb => alexa.updateApiBearerToken(cb, true));
+        fake.on(/\/auth\/token/, { status: 500, body: 'down' });
+        alexa.authApiBearerRenewAt = Date.now() - 1;
+        assert.ifError((await call(cb => alexa.httpsGetAuthApi('/v1/early', cb))).err);
+        assert.equal(fake.last(/\/v1\/early/)!.headers.authorization, 'ACCESS');
+
+        // an expired or refused token is not used
+        alexa.authApiBearerExpiry = Date.now() - 1;
+        assert.equal((await call(cb => alexa.updateApiBearerToken(cb))).err.message, 'no body');
+        alexa.authApiBearerExpiry = Date.now() + 100000;
+        assert.equal((await call(cb => alexa.updateApiBearerToken(cb, true))).err.message, 'no body');
+        assert.equal(alexa.authApiBearerToken, null);
+        fake.on(/\/auth\/token/, { body: { access_token: 'ACCESS', token_type: 'bearer', expires_in: 3600 } });
+    });
+
+    it('shares one token request between parallel calls', async () => {
+        const before = fake.find(/\/auth\/token/).length;
+        alexa.authApiBearerToken = null;
+        const results = await Promise.all([1, 2, 3].map(() => call(cb => alexa.httpsGetAuthApi('/v1/parallel', cb))));
+        results.forEach(({ err }) => assert.ifError(err));
+        assert.equal(fake.find(/\/auth\/token/).length, before + 1);
+        assert.equal(fake.find(/\/v1\/parallel/).length, 3);
     });
 
     it('requests a new access token when forced', async () => {

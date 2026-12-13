@@ -16,6 +16,7 @@ export type RecordedRequest = {
 /** Response definition of a route */
 export type FakeResponse = {
     status?: number;
+    headers?: Record<string, string>;
     /** string bodies are sent as they are, everything else as JSON */
     body?: unknown;
     encoding?: 'gzip' | 'deflate';
@@ -34,7 +35,7 @@ export const ECHO = {
     deviceType: 'T1',
     deviceTypeFriendlyName: 'Echo Dot',
     deviceOwnerCustomerId: 'C1',
-    capabilities: ['AUDIO_PLAYER', 'VOLUME_SETTING'],
+    capabilities: ['AUDIO_PLAYER', 'VOLUME_SETTING', 'ALEXA_DEVICE_REBOOT'],
     clusterMembers: [],
     parentClusters: [],
     deviceFamily: 'ECHO',
@@ -160,7 +161,10 @@ export class FakeAmazon {
                 }
                 const res: any = new EventEmitter();
                 res.statusCode = response.status ?? 200;
-                res.headers = response.encoding ? { 'content-encoding': response.encoding } : {};
+                res.headers = {
+                    ...response.headers,
+                    ...(response.encoding && { 'content-encoding': response.encoding }),
+                };
                 let body = Buffer.from(
                     response.body === undefined
                         ? ''
