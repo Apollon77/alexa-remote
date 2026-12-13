@@ -24,3 +24,5 @@ alexa.getDevicePreferences((_err, res) => void res!.devicePreferences[0].timeZon
 alexa.getDevicePreferences(null, (_err, res) => void res!.devicePreferences[0].timeZoneId);
 // @ts-expect-error the value can be null
 alexa.serialNumbers.S1.macAddress.toUpperCase();
+// @ts-expect-error options or a cookie are required
+alexa.init(undefined);

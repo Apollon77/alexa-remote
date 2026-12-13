@@ -440,7 +440,7 @@ export class AlexaRemote extends EventEmitter {
      *   A request that repeats the initialization has to keep the callback of the application here.
      */
     init(
-        cookie: InitOptions | AlexaRemoteOptions['cookie'],
+        cookie: InitOptions,
         callback?: CallbackWithError,
         refreshCallback: CallbackWithError | null | undefined = callback,
     ): void {
@@ -448,6 +448,7 @@ export class AlexaRemote extends EventEmitter {
         if (typeof cookie === 'string' && !this._options) {
             cookie = { cookie };
         }
+        let initialCookie: AlexaRemoteOptions['cookie'];
         if (typeof cookie === 'object') {
             this._options = cookie;
             if (!this._options.userAgent) {
@@ -469,7 +470,9 @@ export class AlexaRemote extends EventEmitter {
             this._options.amazonPage ||= 'amazon.de';
             this.baseUrl = `alexa.${this._options.amazonPage}`;
 
-            cookie = this._options.cookie;
+            initialCookie = this._options.cookie;
+        } else {
+            initialCookie = cookie;
         }
         this._options.logger?.(`Alexa-Remote: Use as User-Agent: ${this._options.userAgent}`);
         this._options.logger?.(`Alexa-Remote: Use as API User-Agent Postfix: ${this._options.apiUserAgentPostfix}`);
@@ -543,7 +546,7 @@ export class AlexaRemote extends EventEmitter {
             }
         };
 
-        this.setCookie(cookie); // set initial cookie
+        this.setCookie(initialCookie); // set initial cookie
 
         const continueWithCookie: CallbackWithError = err => {
             if (typeof callback === 'function') {
