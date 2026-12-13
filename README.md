@@ -32,17 +32,45 @@ Then it should work again
 
 ## Example
 
-see example folder
+See [example folder](./example)
 
 ## Thanks:
 Partly based on [Amazon Alexa Remote Control](http://blog.loetzimmer.de/2017/10/amazon-alexa-hort-auf-die-shell-echo.html) (PLAIN shell) and [alexa-remote-control](https://github.com/thorsten-gehrig/alexa-remote-control) and [OpenHab-Addon](https://github.com/openhab/openhab2-addons/blob/f54c9b85016758ff6d271b62d255bbe41a027928/addons/binding/org.openhab.binding.amazonechocontrol)
 Thank you for that work.
 
-## Known issues/Todos
-* getNotification works, changeNotification not ... maybe change is DELETE +Create :-) (+ source for createNotification: https://github.com/noelportugal/alexa-reminders/blob/master/alexa-reminders.js#L75, and Delete/create: https://github.com/openhab/openhab2-addons/blob/f54c9b85016758ff6d271b62d255bbe41a027928/addons/binding/org.openhab.binding.amazonechocontrol/src/main/java/org/openhab/binding/amazonechocontrol/internal/Connection.java#L829)
-* docu docu docu (sorry ... will come)
-
 ## Changelog:
+### __WORK IN PROGRESS__
+This version is a migration to TypeScript and is intended to be highly compatible with 8.2.1. All existing methods and events are still available, and `require('alexa-remote2')` still returns the class. JavaScript applications that do not use one of the points marked as BREAKING should work without changes.
+
+* (@Apollon77) BREAKING: Node.js 22.19 or newer is required
+* (@Apollon77) BREAKING: Files of the package like `alexa-remote2/alexa-remote.js` can not be loaded directly anymore, use `require('alexa-remote2')`
+* (@Apollon77) BREAKING: `updateListItem()` and `deleteListItem()` return an `Error` when mandatory options are missing. Before, the error was an array of strings
+* (GermanBluefox, @Apollon77) BREAKING for TypeScript only: The types are generated from the code and corrected, which can cause new compiler errors:
+  * In CommonJS use `import AlexaRemote = require('alexa-remote2')`, or the default import with `esModuleInterop`
+  * Parameters of callbacks can be `null` and the callback types are not generic functions anymore
+  * `find()`, `createNotificationObject()`, `getAuthenticationDetails()`, `cookie` and `csrf` can be `null`
+  * `deviceTypeFriendlyName`, `charging`, `essid`, `language`, `macAddress`, `postalCode`, `registrationId` and `remainingBatteryLevel` of a device can be `null`
+  * `friendlyNames` contains device objects, `executeAutomationRoutine()` needs the routine object and `executeSmarthomeDeviceAction()` an object with parameters
+  * `sequencetype` is named `sequenceType`. `getAllDoNotDisturbDeviceStatus()` was removed, it never existed in the code
+* (GermanBluefox, @Apollon77) Migrate the code to TypeScript and add types for the responses of the Amazon APIs, the push messages and the events
+* (@Apollon77) Ship the package as CommonJS and as ES module (`import AlexaRemote from 'alexa-remote2'`). `require()` and `import` load separate copies of the class, so `instanceof` does not work between them
+* (@Apollon77) Load `alexa-cookie2` together with the package. Before, it was loaded when it was needed for the first time
+* (GermanBluefox) Add event `ws-dnd-state-change` for "do not disturb" changes. They are not reported as `ws-unknown-command` anymore
+* (GermanBluefox) Add `deviceSerialNumber` and `deviceType` to `ws-now-playing-updated`. They are `null` when the device is not known from the audio player state
+* (GermanBluefox) Add `device.reboot()` to the device objects
+* (GermanBluefox) Add `isApiBearerTokenValid()` and the parameter `force` for `updateApiBearerToken()`
+* (GermanBluefox) Add `getAuthenticationDetails()` again for compatibility. It always returns `null`, because Amazon removed the API
+* (GermanBluefox) Return `totalActiveItemsCount` again in `getLists()` and `getList()`
+* (GermanBluefox, @Apollon77) Keep the recurrence of an alarm when its time is changed or when it is switched on, and do not change the given notification object in `setNotification()`
+* (GermanBluefox) Read notifications with a browser user agent, because Amazon can answer the app user agent with "400 ThrottlingException"
+* (GermanBluefox, @Apollon77) Renew the access token for the Alexa API and the push connection after 80 % of its lifetime and share one token request between parallel calls. When the renewal fails, the current token stays in use until it expires. When Amazon rejects the token of the push connection (403), a new token is requested
+* (GermanBluefox, @Apollon77) Return an error or an empty result instead of crashing when `getSkills()` fails, when Amazon sends an empty answer for lists or smart home devices, or when `setReminder()`, `executeAutomationRoutine()` or `sendMultiSequenceCommand()` is called with an unknown device
+* (GermanBluefox, @Apollon77) Handle omitted optional parameters: options of `getListItems()` and `getCustomerHistoryRecords()`, callback of `getContacts()` and `getConversations()`, and parameters before the callback of `sendMultiSequenceCommand()`, `deleteConversation()` and `deleteListItem()`
+* (@Apollon77) Use the documented default values also when no callback is given, e.g. in `setTunein()`, `getCards()`, `getPlayerQueue()`, `getRoutineSkillCatalog()`, `setAuxControllerPortDirection()` and `executeSmarthomeDeviceAction()`. Before, `undefined` was sent
+* (@Apollon77) Allow a cookie string for `init()` on a new instance
+* (@Apollon77) Stop the pending voice history query on `stop()`
+* (GermanBluefox) Return `undefined` instead of `null` as result of the V2 list methods when a request fails, and `false` instead of `undefined` in `isWsMqttConnected()` when no push connection exists
+
 ### 8.2.1 (2026-12-12)
 * (@Apollon77) Retry the push connection when no access token is available. Before, a failed token request on the first connection left the push connection off without an event
 * (@Apollon77) Detect a lost push connection when Amazon does not answer a ping, and reconnect. Before, no `ws-disconnect` was emitted, the connection was not restored and no updates were received
@@ -211,7 +239,7 @@ Thank you for that work.
 * (Apollon77) Enhance SequenceCommands:
   * "deviceStop" can also be called with an array of devices
   * add "deviceStopAll" to stop all devices
-  * add "deviceDoNotDisturb" with allowed values as follows: boolean true/false to enable/disable or a number to set a enable-duration in seconds (up to 43.200 seconds = 12h) or use "HH:MM" as string to define an hour and minute till when it is set to not disturb
+  * add "deviceDoNotDisturb" with allowed values as follows: boolean true/false to enable/disable or a number to set an enable-duration in seconds (up to 43.200 seconds = 12h) or use "HH:MM" as string to define an hour and minute till when it is set to not disturb
   * add "deviceDoNotDisturbAll" to set Do not disturb for all devices, allowed value is the same as deviceDoNotDisturb
   * add "fireTVTurnOn" to turn FireTV on (value ignored)
   * add "fireTVTurnOff" to turn FireTV off (value ignored)
@@ -263,8 +291,8 @@ Thank you for that work.
 * (Apollon77) Add convertNotificationToV2() to convert a notification object from old/queried format into one that can be used to set with new/V2 API (very pragmatic for now)
 
 ### 5.3.0 (2022-07-09)
-* (Apollon77) Adjust Alarm methods to use the new API from Amazon. Also createNotification() and parseValue4Notification() now returns the new format for Alarms
-* (Apollon77) Enhance createNotification() to also support adding reccurence information 
+* (Apollon77) Adjust Alarm methods to use the new API from Amazon. Also, createNotification() and parseValue4Notification() now returns the new format for Alarms
+* (Apollon77) Enhance createNotification() to also support adding recurrence information 
 * (Apollon77) Notification objects will also have a delete method now
 * (Apollon77) Notifications can be cancelled now
 * (Apollon77) Adjust logging when no callback is provided again, now logs also the body
@@ -286,8 +314,8 @@ Thank you for that work.
 * (Apollon77) Query API endpoints (including new method getEndpoints()) from Amazon on start and use this API endpoint for the calls
 * (Apollon77) Enhance getDevicePreferences() to request preferences for one device
 * (Apollon77) Add setDevicePreferences() to set the device preferences for a device
-* (Apollon77) Add getDeviceWifiDetails() to get the Wifi definitions (including SSID and MAC) for a device
-* (Apollon77) Load Device Preferences on startup and make accessible via device.preferences on the device objects
+* (Apollon77) Add getDeviceWifiDetails() to get the Wi-Fi definitions (including SSID and MAC) for a device
+* (Apollon77) Load Device Preferences on startup and make accessible via `device.preferences` on the device objects
 * (Apollon77) Add methods getDevicePreferences() and setDevicePreferences() to the alexa class and to the device objects
 * (Apollon77) Add new Media Message "jump" (in sendMessage() method) with a mediaId as value (can be used to jump to another queue item)
 * (Apollon77) Add getRoutineSoundList() to query available sound IDs for a routine
@@ -365,7 +393,7 @@ Thank you for that work.
 ### 3.7.0 (2021-02-03)
 * (Apollon77) Implement new method to get History/Activities
   * getActivities Method is still there and still triggers the Amazon route as till now. INo idea ng it still works for some users. I declared it as deprecated now
-  * add new method "getCustomerHistoryRecords" which uses another endpoint on Amazon side and delivers different data. The return is returned relative compatible to getActivities, so should be a drop in replacement - beside the fact that some fileds can not be provided any longer and will be simply empty! (e.g. activityStatus, deviceAccountId ...) Also in the amazon data some fields are no longer existing (e.g. domainAttributes ...)
+  * add new method "getCustomerHistoryRecords" which uses another endpoint on Amazon side and delivers different data. The return is returned relative compatible to getActivities, so should be a drop in replacement - beside the fact that some fields can not be provided any longer and will be simply empty! (e.g. activityStatus, deviceAccountId ...) Also in the amazon data some fields are no longer existing (e.g. domainAttributes ...)
   * the event "ws-device-activity" is migrated to use the new getCustomerHistoryRecords endpoint, and so returns compatible, but not 100% the same data
 * (Apollon77) Make sure to not hammer requests to Amazon in case the activity request returns an error and the received PUSH_ACTIVITY entry was not found
 * (Apollon77) Detect and handle 50x error cases and handle them as if no content was returned
@@ -429,7 +457,7 @@ Thank you for that work.
 * (hive) add new command curatedtts with allowed values ["goodbye", "confirmations", "goodmorning", "compliments", "birthday", "goodnight", "iamhome"] to play random curated sentences
 
 ### 3.1.0 (2019-12-30)
-* (Apollon77) remove device._orig because really big objects happened and got exceptions on deep copy using JSION.stringify
+* (Apollon77) remove `device._orig` because really big objects happened and got exceptions on deep copy using JSON.stringify
 
 ### 3.0.3 (2019-12-28)
 * (Apollon77) update cookie lib
@@ -443,7 +471,7 @@ Thank you for that work.
 ### 3.0.0 (2019-12-24)
 * (Apollon77) dependency updates
 * (Zefau) add functionality for handling of lists
-* nodejs 8.x is minimum now!
+* (Apollon77) Node.js 8.x is minimum now!
 
 ### 2.5.5 (2019-08-09)
 * (Apollon77) user different mqtt regex to hopefully support other countries better
@@ -455,7 +483,7 @@ Thank you for that work.
 * (Apollon77) also allow Reminders in Future >+1 day
 
 ### 2.5.0/1 (2019-07-21)
-* (Apollon77) enhance announce/ssml to allow send to multiple devices using one command
+* (Apollon77) enhance announce/ssml to allow to send to multiple devices using one command
 
 ### 2.4.0 (2019-07-21)
 * (Apollon77) Finalize methods and logix to send and read and delete messages and what's needed for this
@@ -500,7 +528,7 @@ Thank you for that work.
 
 ### 1.0.3 (2018-11-17)
 * (Apollon77) upgrade amazon-cookie lib
-* (Apollon77) better handle ws errors and upgrade ws version to still support nodejs 6
+* (Apollon77) better handle ws errors and upgrade ws version to still support Node.js 6
 
 ### 1.0.2 (2018-11-17)
 * (Apollon77) upgrade amazon-cookie lib
@@ -513,7 +541,7 @@ Thank you for that work.
 * (Apollon77) polishing and finalization and make it 1.0.0
 
 ### 0.6.1 (2018-08-28)
-* (Apollon77) rework scenes and add option  to send Parallel or Sequencial commands
+* (Apollon77) rework scenes and add option  to send Parallel or Sequential commands
 * (Apollon77) enhance methods for smart home device and group handling
 
 ### 0.6.0 (2018-08-24)

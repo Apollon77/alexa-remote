@@ -1,0 +1,10 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        // nodenext would create ES modules, because package.json has "type": "module"
+        "module": "commonjs",
+        "moduleResolution": "bundler",
+        "outDir": "./build/cjs"
+    },
+    "include": ["src/**/*.ts", "src/**/*.cts"]
+}

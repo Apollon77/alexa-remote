@@ -1,5 +1,17 @@
-const http2 = require('http2');
-const EventEmitter = require('events');
+import http2 from 'node:http2';
+import { EventEmitter } from 'node:events';
+import type { AlexaRemoteOptions } from './types.js';
+
+/**
+ * Delivers an access token for the push connection.
+ * With `force` a new token has to be requested, because Amazon refused the current one.
+ */
+export type UpdateAccessTokenFunction = (
+    callback: (err: Error | null | undefined, token?: string | null) => void,
+    force?: boolean,
+) => void;
+
+type Directive = { directive?: { payload?: { renderingUpdates?: ({ resourceMetadata?: string } | null)[] } } } | null;
 
 // An incomplete message that gets larger than this is discarded
 const MAX_MESSAGE_SIZE = 1024 * 1024;
@@ -9,11 +21,11 @@ const MAX_MESSAGE_SIZE = 1024 * 1024;
  * A multipart boundary ("\r\n--") also ends the object. JSON strings can not contain raw line breaks, so the
  * object is broken in this case and the following messages are not lost.
  *
- * @param {Buffer} buffer received data
- * @param {number} start index of the opening brace
- * @returns {number} index after the object, -1 when the object is not complete yet
+ * @param buffer received data
+ * @param start index of the opening brace
+ * @returns index after the object, -1 when the object is not complete yet
  */
-function findJsonEnd(buffer, start) {
+export function findJsonEnd(buffer: Buffer, start: number): number {
     let depth = 0;
     let inString = false;
     for (let i = start; i < buffer.length; i++) {
@@ -41,9 +53,30 @@ function findJsonEnd(buffer, start) {
     return -1;
 }
 
-class AlexaHttp2Push extends EventEmitter {
+export default class AlexaHttp2Push extends EventEmitter {
+    private readonly _options: AlexaRemoteOptions;
+    /** True after disconnect() was called: no reconnects anymore */
+    stop: boolean;
+    client: http2.ClientHttp2Session | null;
+    /** Long living request stream that delivers the push messages */
+    stream: http2.ClientHttp2Stream | null;
+    private pingPongInterval: NodeJS.Timeout | null;
+    /** Number of failed connection attempts in a row */
+    private errorRetryCounter: number;
+    private reconnectTimeout: NodeJS.Timeout | null;
+    private pongTimeout: NodeJS.Timeout | null;
+    private initTimeout: NodeJS.Timeout | null;
+    private connectionActive: boolean;
+    private access_token: string | null;
+    private readonly update_access_token: UpdateAccessTokenFunction;
 
-    constructor(options, update_access_token) {
+    /**
+     * Creates the HTTP/2 push connection handler. Call `connect()` to establish the connection.
+     *
+     * @param options options of the AlexaRemote instance (logger, amazonPage, pushDispatchHost)
+     * @param update_access_token delivers the access token for each connection attempt
+     */
+    constructor(options: AlexaRemoteOptions, update_access_token: UpdateAccessTokenFunction) {
         super();
 
         this._options = options;
@@ -60,11 +93,21 @@ class AlexaHttp2Push extends EventEmitter {
         this.update_access_token = update_access_token;
     }
 
-    isConnected() {
+    /**
+     * Returns whether the push connection is established and alive.
+     */
+    isConnected(): boolean {
         return this.connectionActive;
     }
 
-    connect() {
+    /**
+     * Connects to the push endpoint of the region. The connection is kept alive with a ping every 3 minutes.
+     * A lost connection is restored automatically with an increasing delay.
+     *
+     * Emitted events: `connect`, `disconnect` (retry, message), `error`, `command` (command, payload)
+     * and `unexpected-response` (message).
+     */
+    connect(): void {
         this.update_access_token((err, token) => {
             if (this.stop) {
                 // The push was disconnected while the token request was in
@@ -72,7 +115,7 @@ class AlexaHttp2Push extends EventEmitter {
                 // connection that nothing is listening to anymore.
                 return;
             }
-            this.access_token = token;
+            this.access_token = token ?? null;
 
             let host = 'bob-dispatch-prod-eu.amazon.com';
             if (this._options.pushDispatchHost) {
@@ -94,28 +137,26 @@ class AlexaHttp2Push extends EventEmitter {
             } else if (this._options.amazonPage === 'amazon.co.nz') {
                 host = 'bob-dispatch-prod-fe.amazon.com';
             }
-            this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Use host ${host}`);
+            this._options.logger?.(`Alexa-Remote HTTP2-PUSH: Use host ${host}`);
 
-
-            const http2Options = {
+            const http2Options: http2.OutgoingHttpHeaders = {
                 ':method': 'GET',
                 ':path': '/v20160207/directives',
                 ':authority': host,
                 ':scheme': 'https',
-                'authorization': `Bearer ${this.access_token}`,
+                authorization: `Bearer ${this.access_token}`,
                 'accept-encoding': 'gzip',
                 'user-agent': 'okhttp/4.3.2-SNAPSHOT',
             };
 
             let closed = false;
-            const onHttp2Close = (code, reason, immediateReconnect) => {
-                if (closed) return;
-                closed = true;
-                if (reason) {
-                    reason = reason.toString();
+            const onHttp2Close = (code?: number | string, reason?: string, immediateReconnect?: boolean): void => {
+                if (closed) {
+                    return;
                 }
+                closed = true;
                 this.closeConnection();
-                this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Close: ${code}: ${reason}`);
+                this._options.logger?.(`Alexa-Remote HTTP2-PUSH: Close: ${code}: ${reason}`);
                 if (this.stop) {
                     return;
                 }
@@ -126,8 +167,9 @@ class AlexaHttp2Push extends EventEmitter {
 
                 this.errorRetryCounter++;
 
-                const retryDelay = (immediateReconnect || this.errorRetryCounter === 1) ? 1 : Math.min(60, this.errorRetryCounter * 5);
-                this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Retry Connection in ${retryDelay}s`);
+                const retryDelay =
+                    immediateReconnect || this.errorRetryCounter === 1 ? 1 : Math.min(60, this.errorRetryCounter * 5);
+                this._options.logger?.(`Alexa-Remote HTTP2-PUSH: Retry Connection in ${retryDelay}s`);
                 // Listeners may call disconnect(), which has to find the timer to cancel it
                 this.reconnectTimeout && clearTimeout(this.reconnectTimeout);
                 this.reconnectTimeout = setTimeout(() => {
@@ -141,8 +183,10 @@ class AlexaHttp2Push extends EventEmitter {
                 }
             };
 
-            const onPingResponse = (err, resetErrorCount) => {
-                if (err) return; // the close event or a timeout ends the connection
+            const onPingResponse = (err: Error | null, resetErrorCount: boolean): void => {
+                if (err) {
+                    return;
+                } // the close event or a timeout ends the connection
                 if (this.pongTimeout) {
                     clearTimeout(this.pongTimeout);
                     this.pongTimeout = null;
@@ -154,7 +198,7 @@ class AlexaHttp2Push extends EventEmitter {
                 if (this.initTimeout) {
                     clearTimeout(this.initTimeout);
                     this.initTimeout = null;
-                    this._options.logger && this._options.logger('Alexa-Remote HTTP2-PUSH: Initialization completed');
+                    this._options.logger?.('Alexa-Remote HTTP2-PUSH: Initialization completed');
                     this.emit('connect');
                 }
             };
@@ -165,47 +209,43 @@ class AlexaHttp2Push extends EventEmitter {
             }
 
             try {
-                this.client = http2.connect(`https://${http2Options[':authority']}`,  () => {
+                this.client = http2.connect(`https://${host}`, () => {
                     if (!this.client) {
                         return;
                     }
                     try {
                         this.stream = this.client.request(http2Options);
-                    } catch (error) {
-                        this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Error on Request ${error.message}`);
+                    } catch (error: any) {
+                        this._options.logger?.(`Alexa-Remote HTTP2-PUSH: Error on Request ${error.message}`);
                         if (this.listenerCount('error')) {
                             this.emit('error', error);
                         }
                         return;
                     }
 
-                    this.stream.on('response', async (headers) => {
+                    this.stream.on('response', headers => {
                         if (headers[':status'] === 403) {
-                            this._options.logger && this._options.logger('Alexa-Remote HTTP2-PUSH: Error 403 .... refresh token');
-                            this.update_access_token((err, token) => {
-                                if (!err) {
-                                    this.access_token = token;
-                                }
+                            this._options.logger?.('Alexa-Remote HTTP2-PUSH: Error 403 .... refresh token');
+                            this.update_access_token(() => {
                                 onHttp2Close(headers[':status'], undefined, this.errorRetryCounter < 3);
-                            });
+                            }, true);
                         } else if (headers[':status'] !== 200) {
                             onHttp2Close(headers[':status']);
                         }
                     });
 
                     let initialized = false;
-                    let buffer = Buffer.alloc(0);
-                    this.stream.on('data', (chunk) => {
+                    let buffer: Buffer = Buffer.alloc(0);
+                    this.stream.on('data', (chunk: Buffer) => {
                         if (!initialized && chunk.toString('latin1', 0, 6) === '------') {
                             initialized = true;
-                            this.client.ping(err => onPingResponse(err, false));
+                            this.client?.ping(err => onPingResponse(err, false));
 
                             this.pingPongInterval = setInterval(() => {
                                 if (!this.stream || !this.client) {
                                     return;
                                 }
-                                this._options.logger && this._options.logger('Alexa-Remote HTTP2-PUSH: Send Ping');
-                                // console.log('SEND: ' + msg.toString('hex'));
+                                this._options.logger?.('Alexa-Remote HTTP2-PUSH: Send Ping');
                                 this.pongTimeout = setTimeout(() => {
                                     this.pongTimeout = null;
                                     onHttp2Close('Timeout', 'No Pong received after 30s');
@@ -213,8 +253,8 @@ class AlexaHttp2Push extends EventEmitter {
 
                                 try {
                                     this.client.ping(err => onPingResponse(err, true));
-                                } catch (error) {
-                                    this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Error on Ping ${error.message}`);
+                                } catch (error: any) {
+                                    this._options.logger?.(`Alexa-Remote HTTP2-PUSH: Error on Ping ${error.message}`);
                                 }
                             }, 180000);
                         }
@@ -225,7 +265,10 @@ class AlexaHttp2Push extends EventEmitter {
                             const end = findJsonEnd(buffer, start);
                             if (end === -1) {
                                 if (buffer.length > MAX_MESSAGE_SIZE) {
-                                    this.emitSafely('unexpected-response', `Message too large, discarded: ${buffer.toString('utf8', start, start + 200)}...`);
+                                    this.emitSafely(
+                                        'unexpected-response',
+                                        `Message too large, discarded: ${buffer.toString('utf8', start, start + 200)}...`,
+                                    );
                                     break;
                                 }
                                 return;
@@ -237,10 +280,10 @@ class AlexaHttp2Push extends EventEmitter {
                         buffer = Buffer.alloc(0);
                     });
 
-                    this.stream.on('close', onHttp2Close);
+                    this.stream.on('close', () => onHttp2Close());
 
-                    this.stream.on('error', (error) => {
-                        this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Stream-Error: ${error}`);
+                    this.stream.on('error', (error: NodeJS.ErrnoException) => {
+                        this._options.logger?.(`Alexa-Remote HTTP2-PUSH: Stream-Error: ${error}`);
                         if (this.listenerCount('error')) {
                             this.emit('error', error);
                         }
@@ -248,10 +291,10 @@ class AlexaHttp2Push extends EventEmitter {
                     });
                 });
 
-                this.client.on('close', onHttp2Close);
+                this.client.on('close', () => onHttp2Close());
 
-                this.client.on('error', (error) => {
-                    this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Client-Error: ${error}`);
+                this.client.on('error', (error: NodeJS.ErrnoException) => {
+                    this._options.logger?.(`Alexa-Remote HTTP2-PUSH: Client-Error: ${error}`);
                     if (this.listenerCount('error')) {
                         this.emit('error', error);
                     }
@@ -267,14 +310,13 @@ class AlexaHttp2Push extends EventEmitter {
                 // throws and kills the whole process ("Client network socket
                 // disconnected before secure TLS connection was established").
                 // Route socket errors into the normal close/retry path.
-                this.client.socket && this.client.socket.on('error', (error) => {
-                    this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Socket-Error: ${error}`);
+                this.client.socket?.on('error', (error: NodeJS.ErrnoException) => {
+                    this._options.logger?.(`Alexa-Remote HTTP2-PUSH: Socket-Error: ${error}`);
                     onHttp2Close(error.code, error.message);
                 });
-            }
-            catch (err) {
-                this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Error on Init ${err.message}`);
-                this._options.logger && this._options.logger(err.stack);
+            } catch (err: any) {
+                this._options.logger?.(`Alexa-Remote HTTP2-PUSH: Error on Init ${err.message}`);
+                this._options.logger?.(err.stack);
                 if (this.listenerCount('error')) {
                     this.emit('error', err);
                 }
@@ -289,56 +331,61 @@ class AlexaHttp2Push extends EventEmitter {
     }
 
     /** Emits an event from the stream handler, where an error thrown by a listener would end the process. */
-    emitSafely(event, ...args) {
+    private emitSafely(event: string, ...args: unknown[]): void {
         try {
             this.emit(event, ...args);
-        } catch (err) {
-            this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Error in listener for ${event}: ${err.stack}`);
+        } catch (err: any) {
+            this._options.logger?.(`Alexa-Remote HTTP2-PUSH: Error in listener for ${event}: ${err.stack}`);
         }
     }
 
-    handleMessage(message) {
-        let data;
+    /** Emits a `command` event for each `directive.payload.renderingUpdates[].resourceMetadata` of a push message. */
+    private handleMessage(message: string): void {
+        let data: Directive;
         try {
             data = JSON.parse(message);
-        } catch (err) {
+        } catch (err: any) {
             this.emitSafely('unexpected-response', `Could not parse json: ${message}: ${err.message}`);
             return;
         }
-        if (!data.directive || !data.directive.payload || !Array.isArray(data.directive.payload.renderingUpdates)) {
-            this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Unexpected Response: Could not find renderingUpdates in json: ${message}`);
+        const renderingUpdates = data?.directive?.payload?.renderingUpdates;
+        if (!Array.isArray(renderingUpdates)) {
+            this._options.logger?.(
+                `Alexa-Remote HTTP2-PUSH: Unexpected Response: Could not find renderingUpdates in json: ${message}`,
+            );
             return;
         }
-        data.directive.payload.renderingUpdates.forEach(update => {
-            if (!update || !update.resourceMetadata) {
-                this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Unexpected Response: Could not find resourceMetadata in renderingUpdates: ${message}`);
+        renderingUpdates.forEach(update => {
+            if (!update?.resourceMetadata) {
+                this._options.logger?.(
+                    `Alexa-Remote HTTP2-PUSH: Unexpected Response: Could not find resourceMetadata in renderingUpdates: ${message}`,
+                );
                 return;
             }
-            let command;
-            let payload;
+            let command: string;
+            let payload: unknown;
             try {
                 const dataContent = JSON.parse(update.resourceMetadata);
                 command = dataContent.command;
                 payload = JSON.parse(dataContent.payload);
-            } catch (err) {
+            } catch (err: any) {
                 this.emitSafely('unexpected-response', `Could not parse json: ${message}: ${err.message}`);
                 return;
             }
 
-            this._options.logger && this._options.logger(`Alexa-Remote HTTP2-PUSH: Command ${command}: ${JSON.stringify(payload, null, 4)}`);
+            this._options.logger?.(`Alexa-Remote HTTP2-PUSH: Command ${command}: ${JSON.stringify(payload, null, 4)}`);
             this.errorRetryCounter = 0;
             this.emitSafely('command', command, payload);
         });
     }
 
-    disconnect() {
+    /**
+     * Closes the push connection and stops all reconnect attempts.
+     */
+    disconnect(): void {
         if (this.reconnectTimeout) {
             clearTimeout(this.reconnectTimeout);
             this.reconnectTimeout = null;
-        }
-        if (this.pollingTimeout) {
-            clearTimeout(this.pollingTimeout);
-            this.pollingTimeout = null;
         }
         this.stop = true;
         this.closeConnection();
@@ -348,21 +395,19 @@ class AlexaHttp2Push extends EventEmitter {
      * Ends the connection immediately and stops its timers. A graceful `close()` of the http2 session waits for the
      * push stream, which stays open, so it would never finish.
      */
-    closeConnection() {
-        clearTimeout(this.initTimeout);
+    private closeConnection(): void {
+        this.initTimeout && clearTimeout(this.initTimeout);
         this.initTimeout = null;
-        clearInterval(this.pingPongInterval);
+        this.pingPongInterval && clearInterval(this.pingPongInterval);
         this.pingPongInterval = null;
-        clearTimeout(this.pongTimeout);
+        this.pongTimeout && clearTimeout(this.pongTimeout);
         this.pongTimeout = null;
         this.connectionActive = false;
 
         const { client, stream } = this;
         this.client = null;
         this.stream = null;
-        stream && stream.destroy();
-        client && client.destroy();
+        stream?.destroy();
+        client?.destroy();
     }
 }
-
-module.exports = AlexaHttp2Push;
